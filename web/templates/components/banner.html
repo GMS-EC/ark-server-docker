@@ -23,9 +23,11 @@
       </div>
       <div class="overview-item">
         <span class="overview-label">Estado & Actividad</span>
+        {% set _st_raw = 'OFFLINE' if not is_installed else status %}
+        {% set _st_labels = {'RUNNING': 'EN LÍNEA', 'STARTING': 'INICIANDO', 'STOPPING': 'DETENIENDO', 'INSTALLING': 'INSTALANDO', 'OFFLINE': 'DETENIDO'} %}
         <span class="overview-val-group">
-          <span class="overview-val status-text-inline {% if not is_installed %}offline{% else %}{{ status.lower() }}{% endif %}" id="top-server-status">
-            {% if not is_installed %}Sin instalar{% else %}{{ status }}{% endif %}
+          <span class="overview-val status-text-inline {{ _st_raw.lower() }}" id="top-server-status">
+            {% if not is_installed %}Sin instalar{% else %}{{ _st_labels.get(_st_raw, _st_raw) }}{% endif %}
           </span>
           <span class="overview-sep">&middot;</span>
           <span class="overview-val uptime-live" id="top-server-uptime">{{ metrics.uptime_formatted }}</span>

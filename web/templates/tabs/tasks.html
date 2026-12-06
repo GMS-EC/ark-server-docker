@@ -33,6 +33,7 @@
       <div><strong>Respaldo auto:</strong> <span id="ts-backup">--</span></div>
       <div><strong>Dino Wipe:</strong> <span id="ts-wipe">--</span></div>
       <div><strong>Reinicio auto:</strong> <span id="ts-restart">--</span></div>
+      <div><strong>Anti-OOM RAM:</strong> <span id="ts-ram-guard">--</span></div>
       <div><strong>Limpieza logs:</strong> <span id="ts-cleanup">--</span></div>
       <div class="text-dim" id="ts-error-msg"></div>
     </div>
@@ -134,10 +135,23 @@
           <label class="form-label form-label-sm" for="task-restart-hours">Reinicio Automático (Horas, 0 = Off):</label>
           <input type="number" id="task-restart-hours" class="form-input" min="0" max="720" value="0">
         </div>
+
+        <div class="form-group">
+          <label class="form-label form-label-sm" for="task-ram-guard-enabled">Protección Anti-OOM (Fuga de RAM):</label>
+          <select id="task-ram-guard-enabled" class="form-select">
+            <option value="true">Activo (SaveWorld + Reinicio preventivo)</option>
+            <option value="false">Desactivado</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label form-label-sm" for="task-ram-threshold">Umbral Crítico de RAM (%):</label>
+          <input type="number" id="task-ram-threshold" class="form-input" min="70" max="98" value="90">
+        </div>
       </div>
 
       <div>
-        <button type="button" class="btn btn-warning btn-sm btn-block" onclick="triggerRestartSafeModal()">
+        <button type="button" class="btn btn-warning btn-sm btn-block rcon-live-btn" onclick="triggerRestartSafeModal()">
           {{ icon("refresh-cw", 13) }}
           <span>Reiniciar Servidor (Aviso 5 Min)</span>
         </button>

@@ -22,13 +22,21 @@ async def api_get_tasks_config():
         "backup_max_count": int(cfg.get("backup_max_count", 10)),
         "auto_dino_wipe_enabled": cfg.get("auto_dino_wipe_enabled", False),
         "auto_dino_wipe_hours": int(cfg.get("auto_dino_wipe_hours", 24)),
-        "auto_restart_hours": int(cfg.get("auto_restart_hours", 0))
+        "auto_restart_hours": int(cfg.get("auto_restart_hours", 0)),
+        "auto_ram_restart_enabled": bool(cfg.get("auto_ram_restart_enabled", True)),
+        "auto_ram_threshold_pct": max(70, min(98, int(cfg.get("auto_ram_threshold_pct", 90)))),
     }
 
 
 @router.post("/api/tasks/config")
 async def api_save_tasks_config(payload: Dict[str, Any]):
-    settings.save_runtime_config(payload)
+    clean_payload = dict(payload)
+    if "auto_ram_threshold_pct" in clean_payload:
+        try:
+            clean_payload["auto_ram_threshold_pct"] = max(70, min(98, int(clean_payload["auto_ram_threshold_pct"])))
+        except Exception:
+            clean_payload["auto_ram_threshold_pct"] = 90
+    settings.save_runtime_config(clean_payload)
     activity_manager.log("Tareas", "Configuración de horarios y tareas automáticas actualizada")
     return {"success": True}
 

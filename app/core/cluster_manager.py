@@ -12,7 +12,7 @@ from datetime import datetime
 
 from app.config import settings
 from app.core.rcon_client import ArkRconClient
-from app.core.process_manager import process_manager
+from app.core.process_manager import process_manager, _ANSI_ESCAPE_RE
 from app.core.process_utils import find_ark_processes, invalidate_ark_process_cache
 from app.core.fs_utils import atomic_write_json
 
@@ -64,6 +64,8 @@ class ClusterManager:
         self._processes: Dict[str, asyncio.subprocess.Process] = {}
         self._rcon_clients: Dict[str, ArkRconClient] = {}
         self._log_buffers: Dict[str, Any] = {}
+        self._statuses: Dict[str, str] = {}
+        self._started_at: Dict[str, float] = {}
         self.connected_websockets: Dict[str, set] = {}
         self._load_instances()
 
@@ -157,6 +159,29 @@ class ClusterManager:
             "rcon_port": next_rcon
         }
 
+    @staticmethod
+    def _format_uptime(total_seconds: int) -> str:
+        if total_seconds <= 0:
+            return "Inactivo"
+        hours, rem = divmod(total_seconds, 3600)
+        minutes, seconds = divmod(rem, 60)
+        if hours > 0:
+            return f"{hours}h {minutes}m {seconds}s"
+        return f"{minutes}m {seconds}s"
+
+    def get_instance_uptime_formatted(self, instance_id: str) -> str:
+        st = self.get_instance_status(instance_id)
+        if st == "RUNNING":
+            started = self._started_at.get(instance_id)
+            if started:
+                return self._format_uptime(max(1, int(time.time() - started)))
+            return "En línea"
+        if st == "STARTING":
+            return "Cargando..."
+        if st == "STOPPING":
+            return "Deteniendo..."
+        return "Inactivo"
+
     def list_instances(self) -> List[Dict[str, Any]]:
         """Devuelve la lista de instancias con su estado en vivo."""
         res = []
@@ -164,6 +189,8 @@ class ClusterManager:
             item = dict(inst)
             item["status"] = self.get_instance_status(inst_id)
             item["cluster_id"] = settings.cluster_id
+            if inst_id != "main":
+                item["uptime_formatted"] = self.get_instance_uptime_formatted(inst_id)
             res.append(item)
         return res
 
@@ -174,19 +201,36 @@ class ClusterManager:
         res = dict(inst)
         res["status"] = self.get_instance_status(instance_id)
         res["cluster_id"] = settings.cluster_id
+        if instance_id != "main":
+            res["uptime_formatted"] = self.get_instance_uptime_formatted(instance_id)
         return res
 
     def get_instance_status(self, instance_id: str) -> str:
         if instance_id == "main":
             return process_manager.get_status()
+        tracked = self._statuses.get(instance_id)
+        if tracked == "STOPPING":
+            return "STOPPING"
         proc = self._processes.get(instance_id)
-        if proc and proc.returncode is None:
-            return "RUNNING"
+        proc_alive = bool(proc and proc.returncode is None)
+        port_alive = False
         inst = self._instances.get(instance_id)
         if inst:
             inst_port = inst.get("server_port")
             if inst_port and int(inst_port) in self._refresh_ps_cache():
-                return "RUNNING"
+                port_alive = True
+        if tracked == "STARTING":
+            if proc_alive or port_alive:
+                return "STARTING"
+            self._statuses[instance_id] = "OFFLINE"
+            return "OFFLINE"
+        if proc_alive or port_alive:
+            if instance_id not in self._started_at:
+                self._started_at[instance_id] = time.time()
+            self._statuses[instance_id] = "RUNNING"
+            return "RUNNING"
+        self._statuses[instance_id] = "OFFLINE"
+        self._started_at.pop(instance_id, None)
         return "OFFLINE"
 
     def get_instance_pid(self, instance_id: str) -> Optional[int]:
@@ -217,14 +261,17 @@ class ClusterManager:
         return list(buf)
 
     async def broadcast_log(self, instance_id: str, message: str):
+        clean_msg = _ANSI_ESCAPE_RE.sub("", message).rstrip("\r\n")
+        if not clean_msg:
+            return
         if instance_id not in self._log_buffers or not isinstance(self._log_buffers[instance_id], deque):
             self._log_buffers[instance_id] = deque(maxlen=500)
-        self._log_buffers[instance_id].append(message)
+        self._log_buffers[instance_id].append(clean_msg)
         ws_set = self.connected_websockets.get(instance_id, set())
         dead = []
         for ws in list(ws_set):
             try:
-                await ws.send_text(message)
+                await ws.send_text(clean_msg)
             except Exception:
                 dead.append(ws)
         for ws in dead:
@@ -454,6 +501,7 @@ class ClusterManager:
         ark_server_bin = settings.ark_data_dir / "ShooterGame" / "Binaries" / "Linux" / "ShooterGameServer"
 
         cmd = []
+        is_simulation = False
         if shutil.which("arkmanager"):
             cmd = ["arkmanager", "run", f"@{instance_id}"]
         elif ark_server_bin.exists():
@@ -476,6 +524,7 @@ class ClusterManager:
                 "-nostallstartup"
             ]
         else:
+            is_simulation = True
             safe_inst_name = _sanitize_cli_param(inst.get("name"), allow_dash=False)
             sim_code = (
                 f"import time; print('[ARK Server Manager] Nodo Clúster {safe_inst_name} ({map_name}) iniciado en puerto {server_port}'); "
@@ -492,18 +541,57 @@ class ClusterManager:
                 env=os.environ.copy()
             )
             self._processes[instance_id] = proc
+            if is_simulation:
+                self._statuses[instance_id] = "RUNNING"
+                self._started_at[instance_id] = time.time()
+            else:
+                self._statuses[instance_id] = "STARTING"
+                self._started_at.pop(instance_id, None)
+                asyncio.create_task(self._watch_instance_readiness(instance_id))
             asyncio.create_task(self._stream_instance_logs(instance_id, proc))
             await self.broadcast_log(instance_id, f"[ARK Server Manager] Nodo {inst.get('name')} iniciado (PID: {proc.pid})...")
             return True
         except Exception as e:
+            self._statuses[instance_id] = "OFFLINE"
             logger.error(f"Error arrancando instancia {instance_id}: {e}")
             return False
+
+    async def _watch_instance_readiness(self, instance_id: str) -> None:
+        inst = self._instances.get(instance_id)
+        if not inst:
+            return
+        query_port = int(inst.get("query_port", 27016))
+        rcon = self.get_rcon_client(instance_id)
+        while self._statuses.get(instance_id) == "STARTING":
+            await asyncio.sleep(3.0)
+            if self._statuses.get(instance_id) != "STARTING":
+                return
+            proc = self._processes.get(instance_id)
+            proc_alive = bool(proc and proc.returncode is None)
+            port_alive = int(inst.get("server_port", 0)) in self._refresh_ps_cache(ttl=1.5)
+            if not proc_alive and not port_alive:
+                self._statuses[instance_id] = "OFFLINE"
+                return
+            query_ok = await asyncio.to_thread(process_manager._check_steam_query, "127.0.0.1", query_port, 2.0)
+            if not query_ok:
+                continue
+            if settings.rcon_enabled and rcon:
+                try:
+                    if not await rcon.connect(timeout=2.0):
+                        continue
+                except Exception:
+                    continue
+            self._statuses[instance_id] = "RUNNING"
+            self._started_at[instance_id] = time.time()
+            await self.broadcast_log(instance_id, f"[ARK Server Manager] [OK] Nodo {inst.get('name')} 100% ONLINE y disponible.")
+            return
 
     async def stop_instance(self, instance_id: str) -> bool:
         """Detiene una instancia específica del clúster con guardado de mundo previo."""
         if instance_id == "main":
             return await process_manager.stop_server()
 
+        self._statuses[instance_id] = "STOPPING"
         rcon = self.get_rcon_client(instance_id)
         try:
             await rcon.save_world()
@@ -531,6 +619,9 @@ class ClusterManager:
         except Exception:
             pass
 
+        self._statuses[instance_id] = "OFFLINE"
+        self._started_at.pop(instance_id, None)
+        invalidate_ark_process_cache()
         return True
 
     async def restart_instance(self, instance_id: str) -> bool:

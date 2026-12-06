@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- **Proactive Anti-OOM Memory Leak Watchdog**: Added sustained RAM pressure detection (`TaskScheduler._check_memory_pressure()`) with configurable toggle (`auto_ram_restart_enabled`, default enabled) and critical threshold (`auto_ram_threshold_pct`, default `90%`, clamped `70-98%`) in `app/core/task_scheduler.py`, `app/routers/tasks.py`, and `web/templates/tabs/tasks.html`. After 3 consecutive high-memory ticks (~45s), it executes an emergency `SaveWorld`, dispatches a Discord `MEMORY_GUARD` alert (`app/core/webhook_manager.py`), and performs either an immediate preventive restart (0 players online) or a 2-minute safe restart countdown.
+- **Metrics RAM Pressure Alert Banner & Low-Memory Guidance**: Added an opaque `#ram-alert-banner` in `web/templates/tabs/metrics.html` (`warning` >=80% / `critical` >=90%) with quick navigation and `SaveWorld` actions, dynamic `#val-ram-pct` severity styling in `web/static/js/app.js`, and a `-lowmemory` tip under Additional Arguments in `web/templates/tabs/settings.html`.
+- **Health Endpoint Version Metadata**: Added `"version": settings.app_version` to `GET /health` in `app/main.py` for external health checks and monitoring.
+- **Unsaved Webhook Testing & Multi-Instance Player Actions**: Allowed testing unsaved Discord webhook URLs and languages via `POST /api/webhooks/test` (`app/routers/webhooks.py`, `app/core/webhook_manager.py`) and added `?instance=` support across `app/core/player_manager.py`, `app/routers/players.py`, and `GET /api/metrics`.
+
+### Changed
+- **Accurate Cgroup Working-Set RAM & Container Headroom**: Updated `get_cgroup_memory_usage()` (`app/core/metrics_manager.py`) to subtract reclaimable page cache (`inactive_file` in cgroup v2 / `total_inactive_file` in cgroup v1) matching `docker stats`, isolated `ShooterGameServer` PID RSS measurement when active, and raised the default `docker-compose.yml` `mem_limit` from `8g` to `12g` to prevent OOM kills on vanilla maps.
+- **Strict Panel In-Memory Cache Bounds**: Capped `_WORKSHOP_CACHE` (`app/routers/mods.py`), `_DIR_SIZE_CACHE` (`app/core/fs_utils.py`), and `ActivityManager._logs` (`app/core/activity_manager.py`) for long-running stability.
+- **Server Lifecycle State Machine & Action Lockout**: Separated `boot_started_at` from `started_at` (set only after `is_server_ready()`), preserved `STARTING` while `arkmanager` daemonizes `ShooterGameServer`, added live external process attachment on panel startup, synchronized `applyServerStatusUI()` across `header.html`, `banner.html`, `console.html`, `players.html`, and `tasks.html` (`.rcon-live-btn` + `#btn-server-start` / `#btn-server-stop` / `#btn-server-restart`), and stripped ANSI escape codes from console logs.
+
+### Fixed
+- **Critical Audit Fixes**: Fixed `const rows` `TypeError` crash in `renderActivityLogs()` (`app.js`) when >100 activity records exist; removed hidden `#cfg-mods` overwrite from `saveSettings()` (`settings.html` + `app.js`); fixed unreachable `schedule_warn_mins` shutdown warning in `TaskScheduler._check_power_schedule()`; and ensured `BackupManager.restore_backup()` stops servers in both `RUNNING` and `STARTING` states before extraction.
+- **Settings, Auth & UI Synchronization**: Synced `save_settings()` (`app/core/ark_settings_manager.py`) with live RCON passwords, `main` cluster metadata, and legacy multiplier env var cleanup in `process_manager.start_server()`; added global `401` session expiration redirects in `app.js` and `files.js`; hid `#tab-installer` when ARK is already installed; added HTTP LAN clipboard fallback for Steam connect/ID copy; fixed `loadTasksStatus()` checks for Dino Wipe and Auto-Restart; guarded `/api/server/restart_safe` when offline; removed remaining console emojis from `app/core/player_manager.py`; and moved `toggleWizardMod()` out of inline template scripts.
+
 ## [2.1.0] - 2026-11-12
 
 ### Added

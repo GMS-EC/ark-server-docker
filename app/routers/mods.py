@@ -19,6 +19,18 @@ router = APIRouter(prefix="/api/mods", tags=["mods"], dependencies=[Depends(requ
 STEAM_WORKSHOP_API = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
 _WORKSHOP_CACHE: Dict[str, Tuple[Dict[str, Any], float]] = {}
 _WORKSHOP_CACHE_TTL = 600.0  # 10 minutos
+_MAX_WORKSHOP_CACHE = 256
+
+
+def _prune_workshop_cache(now: float) -> None:
+    stale_keys = [k for k, (_, ts) in _WORKSHOP_CACHE.items() if now - ts >= _WORKSHOP_CACHE_TTL]
+    for k in stale_keys:
+        _WORKSHOP_CACHE.pop(k, None)
+    overflow = len(_WORKSHOP_CACHE) - _MAX_WORKSHOP_CACHE
+    if overflow > 0:
+        oldest = sorted(_WORKSHOP_CACHE.items(), key=lambda kv: kv[1][1])[:overflow]
+        for k, _ in oldest:
+            _WORKSHOP_CACHE.pop(k, None)
 
 
 class ModsUpdateRequest(BaseModel):
@@ -97,6 +109,7 @@ async def fetch_workshop_details(mod_ids: List[str], force_refresh: bool = False
                         }
                         _WORKSHOP_CACHE[mid] = (info, now)
                         results[mid] = dict(info)
+                    _prune_workshop_cache(now)
         except Exception:
             pass
 

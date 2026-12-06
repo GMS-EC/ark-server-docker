@@ -63,7 +63,7 @@ class PlayerManager:
                     legit_online = {k: v for k, v in new_online.items() if k and k != "Desconocido" and not v.startswith("Error")}
                     for steam_id, name in legit_online.items():
                         if steam_id not in self._current_online:
-                            msg = f"[ARK] 👤 Superviviente conectado: {name} (SteamID: {steam_id})"
+                            msg = f"[ARK] Superviviente conectado: {name} (SteamID: {steam_id})"
                             await process_manager.broadcast_log(msg)
                             await webhook_manager.send_discord_embed(
                                 "PLAYER_JOIN",
@@ -73,7 +73,7 @@ class PlayerManager:
                     # Detectar supervivientes desconectados
                     for steam_id, name in self._current_online.items():
                         if steam_id not in new_online:
-                            msg = f"[ARK] 👋 Superviviente desconectado: {name} (SteamID: {steam_id})"
+                            msg = f"[ARK] Superviviente desconectado: {name} (SteamID: {steam_id})"
                             await process_manager.broadcast_log(msg)
                             await webhook_manager.send_discord_embed(
                                 "PLAYER_LEAVE",
@@ -132,15 +132,22 @@ class PlayerManager:
         if now - self._last_history_save >= HISTORY_SAVE_DEBOUNCE_SECONDS:
             self._save_history()
 
-    async def get_online_players(self) -> List[Dict[str, Any]]:
+    async def get_online_players(self, instance_id: str = "main") -> List[Dict[str, Any]]:
         """Devuelve la lista de jugadores conectados actualmente."""
-        if process_manager.get_status() != "RUNNING":
-            return []
+        if instance_id and instance_id != "main":
+            from app.core.cluster_manager import cluster_manager
+            if cluster_manager.get_instance_status(instance_id) != "RUNNING":
+                return []
+            rcon_client = cluster_manager.get_rcon_client(instance_id)
+        else:
+            if process_manager.get_status() != "RUNNING":
+                return []
+            rcon_client = process_manager.rcon
 
         # Intentar obtener vía RCON (fuente de verdad autoritativa en vivo)
         players = []
         try:
-            rcon_players = await process_manager.rcon.list_players()
+            rcon_players = await rcon_client.list_players()
             now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
             now_ts = time.time()
             history_updated = False
@@ -185,13 +192,14 @@ class PlayerManager:
         except Exception as e:
             logger.debug(f"RCON listplayers no disponible, intentando fallback A2S: {e}")
 
-        # Fallback opcional: Steam A2S Query ÚNICAMENTE si RCON arrojó excepción o no responde
-        try:
-            a2s_players = await self._query_a2s_players()
-            if a2s_players:
-                return a2s_players
-        except Exception as e:
-            logger.debug(f"A2S query error: {e}")
+        # Fallback opcional: Steam A2S Query ÚNICAMENTE si RCON arrojó excepción o no responde (solo en main)
+        if not instance_id or instance_id == "main":
+            try:
+                a2s_players = await self._query_a2s_players()
+                if a2s_players:
+                    return a2s_players
+            except Exception as e:
+                logger.debug(f"A2S query error: {e}")
 
         return []
 
@@ -253,33 +261,39 @@ class PlayerManager:
         """Devuelve el historial completo de todos los jugadores que han ingresado."""
         return list(self._player_history.values())
 
-    async def kick(self, steam_id: str) -> str:
+    def _get_rcon_for_instance(self, instance_id: str = "main"):
+        if instance_id and instance_id != "main":
+            from app.core.cluster_manager import cluster_manager
+            return cluster_manager.get_rcon_client(instance_id)
+        return process_manager.rcon
+
+    async def kick(self, steam_id: str, instance_id: str = "main") -> str:
         """Expulsa a un superviviente mediante RCON."""
         clean_id = sanitize_steam_id(steam_id)
-        return await process_manager.rcon.kick_player(clean_id)
+        return await self._get_rcon_for_instance(instance_id).kick_player(clean_id)
 
-    async def ban(self, steam_id: str) -> str:
+    async def ban(self, steam_id: str, instance_id: str = "main") -> str:
         """Banea a un superviviente mediante RCON y lo marca en el historial."""
         clean_id = sanitize_steam_id(steam_id)
         if clean_id in self._player_history:
             self._player_history[clean_id]["banned"] = True
             self._save_history()
-        return await process_manager.rcon.ban_player(clean_id)
+        return await self._get_rcon_for_instance(instance_id).ban_player(clean_id)
 
-    async def message_player(self, steam_id: str, message: str) -> str:
+    async def message_player(self, steam_id: str, message: str, instance_id: str = "main") -> str:
         """Envía un mensaje privado in-game al superviviente vía RCON."""
         clean_id = sanitize_steam_id(steam_id)
         safe_msg = escape_rcon_quoted_text(message)
         if not safe_msg:
             raise ValueError("El mensaje no puede estar vacío.")
-        return await process_manager.rcon.send_command(f'ServerChatToPlayer "{clean_id}" {safe_msg}')
+        return await self._get_rcon_for_instance(instance_id).send_command(f'ServerChatToPlayer "{clean_id}" {safe_msg}')
 
-    async def unban(self, steam_id: str) -> str:
+    async def unban(self, steam_id: str, instance_id: str = "main") -> str:
         """Desbanea a un superviviente."""
         clean_id = sanitize_steam_id(steam_id)
         if clean_id in self._player_history:
             self._player_history[clean_id]["banned"] = False
             self._save_history()
-        return await process_manager.rcon.unban_player(clean_id)
+        return await self._get_rcon_for_instance(instance_id).unban_player(clean_id)
 
 player_manager = PlayerManager()

@@ -10,6 +10,7 @@ from app.core.fs_utils import atomic_write_json
 from app.config import settings
 
 RETENTION_SECONDS = 7 * 24 * 3600  # 7 días de retención máxima
+MAX_ACTIVITY_LOGS = 2000
 
 
 class ActivityManager:
@@ -36,11 +37,11 @@ class ActivityManager:
 
     def _purge_old(self):
         now = time.time()
-        # Conservar solo los últimos 7 días
+        # Conservar solo los últimos 7 días y máximo MAX_ACTIVITY_LOGS entradas
         self._logs = [
             item for item in self._logs
             if (now - item.get("unix_time", now)) <= RETENTION_SECONDS
-        ]
+        ][:MAX_ACTIVITY_LOGS]
 
     def _save(self):
         try:
@@ -87,6 +88,8 @@ class ActivityManager:
         }
         with self._lock:
             self._logs.insert(0, item)
+            if len(self._logs) > MAX_ACTIVITY_LOGS:
+                self._logs = self._logs[:MAX_ACTIVITY_LOGS]
             self._dirty = True
             self._schedule_save()
 

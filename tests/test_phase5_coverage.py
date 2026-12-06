@@ -1,5 +1,6 @@
 """Suite ampliada (Fase 5): cobertura de lógica crítica, seguridad, rendimiento y routers FastAPI."""
 
+import io
 import json
 import sys
 import time
@@ -239,7 +240,9 @@ async def test_task_scheduler_power_window_and_player_postponement(monkeypatch):
     monkeypatch.setattr("app.core.task_scheduler.process_manager.start_server", fake_start)
     monkeypatch.setattr("app.core.task_scheduler.process_manager.stop_server", fake_stop)
     monkeypatch.setattr("app.core.task_scheduler.process_manager.broadcast_log", AsyncMock())
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.rcon.broadcast", AsyncMock())
     monkeypatch.setattr("app.core.task_scheduler.webhook_manager.notify_starting", AsyncMock())
+    monkeypatch.setattr("app.core.task_scheduler.webhook_manager.notify_shutdown_warn", AsyncMock())
     monkeypatch.setattr("app.core.task_scheduler.webhook_manager.send_discord_embed", AsyncMock())
 
     # 1. Dentro de horario nocturno (23:30) con servidor apagado -> autoencendido
@@ -247,6 +250,15 @@ async def test_task_scheduler_power_window_and_player_postponement(monkeypatch):
     await ts._check_power_schedule(now_dt=datetime(2026, 11, 12, 23, 30))
     assert start_calls == 1
     assert ts.last_power_event == "autoencendido (22:00)"
+
+    # 1b. Dentro de ventana (01:50, 10 min antes de 02:00) con servidor RUNNING -> aviso previo in-game + Discord
+    from app.core.webhook_manager import webhook_manager
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.get_status", lambda: "RUNNING")
+    await ts._check_power_schedule(now_dt=datetime(2026, 11, 13, 1, 50))
+    assert ts.last_power_event == "aviso apagado en 10 min"
+    assert ts._schedule_warn_sent is True
+    assert process_manager.rcon.broadcast.await_count >= 1
+    assert webhook_manager.notify_shutdown_warn.await_count >= 1
 
     # 2. Fuera de horario (02:05) con servidor encendido y 1 jugador -> pospone apagado
     monkeypatch.setattr("app.core.task_scheduler.process_manager.get_status", lambda: "RUNNING")
@@ -502,3 +514,323 @@ def test_routers_integration_endpoints(tmp_path, monkeypatch):
     monkeypatch.setattr(process_manager.rcon, "broadcast", AsyncMock(return_value="Broadcast OK"))
     assert client.post("/api/server/command", json={"command": "SaveWorld"}).json()["response"] == "Command OK"
     assert client.post("/api/server/broadcast", json={"message": "Reiniciando en 5m"}).json()["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_process_manager_lifecycle_readiness_uptime_and_stop_cleanup(tmp_path, monkeypatch):
+    """Verifica uptime post-readiness, permanencia en STARTING con daemon, attach en vivo, limpieza ANSI y stop completo."""
+    pm = ProcessManager()
+    monkeypatch.setattr(settings, "server_port", 7777)
+    monkeypatch.setattr(settings, "base_dir", tmp_path)
+    monkeypatch.setattr(settings, "ark_data_dir", tmp_path)
+    (tmp_path / "ShooterGame" / "Binaries" / "Linux").mkdir(parents=True)
+    (tmp_path / "ShooterGame" / "Binaries" / "Linux" / "ShooterGameServer").touch()
+
+    # 1. broadcast_log elimina códigos ANSI de arkmanager
+    await pm.broadcast_log("\x1b[0;36m[INFO]\x1b[0;39m Server is up\r\n")
+    assert pm.log_buffer[-1] == "[INFO] Server is up"
+
+    # 2. start_server() deja started_at=None mientras boot_started_at está activo
+    fake_launcher = MagicMock()
+    fake_launcher.pid = 1111
+    fake_launcher.returncode = None
+    fake_launcher.stdout = None
+    fake_launcher.terminate = MagicMock()
+    fake_launcher.kill = MagicMock()
+    fake_launcher.wait = AsyncMock(return_value=0)
+
+    monkeypatch.setattr("app.core.process_manager.shutil.which", lambda name: "/usr/bin/arkmanager" if name == "arkmanager" else None)
+    monkeypatch.setattr(pm, "_cancel_log_file_task", lambda: None)
+    monkeypatch.setattr(pm, "_stream_output", AsyncMock())
+    monkeypatch.setattr(pm, "ensure_readiness_watcher", lambda external_attach=False: None)
+    monkeypatch.setattr(process_utils.psutil, "process_iter", lambda attrs=None: [])
+    process_utils.invalidate_ark_process_cache()
+
+    with patch("app.core.process_manager.asyncio.create_subprocess_exec", AsyncMock(return_value=fake_launcher)):
+        assert await pm.start_server() is True
+    assert pm.status == "STARTING"
+    assert pm.boot_started_at is not None
+    assert pm.started_at is None
+
+    # 3. Si el launcher sale tras daemonizar ShooterGameServer, get_status() permanece en STARTING
+    fake_launcher.returncode = 0
+    monkeypatch.setattr(
+        process_utils.psutil,
+        "process_iter",
+        lambda attrs=None: [_fake_proc(4321, "ShooterGameServer", ["./ShooterGameServer", "TheIsland?Port=7777"])],
+    )
+    process_utils.invalidate_ark_process_cache()
+    assert pm.get_status() == "STARTING"
+
+    # 4. _watch_server_readiness() marca RUNNING y asigna started_at al momento de disponibilidad
+    monkeypatch.setattr(pm, "is_server_ready", AsyncMock(return_value=True))
+    monkeypatch.setattr("app.core.process_manager.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr("app.core.webhook_manager.webhook_manager.send_discord_embed", AsyncMock())
+    await pm._watch_server_readiness()
+    assert pm.status == "RUNNING"
+    assert pm.started_at is not None
+    assert pm.started_at >= pm.boot_started_at
+
+    # 5. Con _bg_monitoring_enabled=True, proceso externo desde OFFLINE entra en STARTING hasta validar readiness
+    pm_live = ProcessManager()
+    pm_live._bg_monitoring_enabled = True
+    monkeypatch.setattr(pm_live, "ensure_readiness_watcher", lambda external_attach=False: setattr(pm_live, "_external_attach", external_attach))
+    assert pm_live.get_status() == "STARTING"
+    assert pm_live._external_attach is True
+
+    # 6. stop_server() con arkmanager presente limpia proceso, started_at y RCON
+    fake_stop_proc = MagicMock()
+    fake_stop_proc.returncode = 0
+    fake_stop_proc.wait = AsyncMock(return_value=0)
+    monkeypatch.setattr(pm.rcon, "broadcast", AsyncMock(return_value="OK"))
+    monkeypatch.setattr(pm.rcon, "save_world", AsyncMock(return_value="Saved"))
+    monkeypatch.setattr(pm.rcon, "disconnect", AsyncMock())
+    monkeypatch.setattr("app.core.process_manager.psutil.Process", lambda pid: MagicMock())
+    monkeypatch.setattr(process_utils.psutil, "process_iter", lambda attrs=None: [])
+    process_utils.invalidate_ark_process_cache()
+
+    with patch("app.core.process_manager.asyncio.create_subprocess_exec", AsyncMock(return_value=fake_stop_proc)):
+        assert await pm.stop_server(grace_seconds=1) is True
+    assert pm.status == "OFFLINE"
+    assert pm.started_at is None
+    assert pm.process is None
+    pm.rcon.disconnect.assert_awaited()
+
+
+@pytest.mark.asyncio
+async def test_backup_restore_stops_server_when_starting(tmp_path, monkeypatch):
+    """Verifica que restore_backup detiene el servidor si está en STARTING antes de restaurar."""
+    from app.core.backup_manager import BackupManager
+    import tarfile
+
+    ark_dir = tmp_path / "ark"
+    backups_dir = tmp_path / "backups"
+    (ark_dir / "ShooterGame" / "Saved" / "SavedArks").mkdir(parents=True)
+    backups_dir.mkdir(parents=True)
+
+    tar_path = backups_dir / "starting_restore.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as tar:
+        data = b"RESTORED_ARK"
+        info = tarfile.TarInfo(name="Saved/SavedArks/TheIsland.ark")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+
+    monkeypatch.setattr(settings, "ark_data_dir", ark_dir)
+    monkeypatch.setattr(settings, "backups_dir", backups_dir)
+    monkeypatch.setattr(settings, "world", "TheIsland")
+
+    stop_mock = AsyncMock(return_value=True)
+    start_mock = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.core.backup_manager.process_manager.get_status", lambda: "STARTING")
+    monkeypatch.setattr("app.core.backup_manager.process_manager.stop_server", stop_mock)
+    monkeypatch.setattr("app.core.backup_manager.process_manager.start_server", start_mock)
+    monkeypatch.setattr("app.core.backup_manager.process_manager.broadcast_log", AsyncMock())
+    monkeypatch.setattr("app.core.backup_manager.webhook_manager.notify_restore", AsyncMock())
+
+    bm = BackupManager()
+    res = await bm.restore_backup("starting_restore.tar.gz", create_safety_backup=False)
+    assert res["success"] is True
+    stop_mock.assert_awaited_once()
+    start_mock.assert_awaited_once()
+    assert (ark_dir / "ShooterGame" / "Saved" / "SavedArks" / "TheIsland.ark").read_bytes() == b"RESTORED_ARK"
+
+
+def test_phase2_settings_rcon_sync_webhook_test_players_instance_and_restart_safe(tmp_path, monkeypatch):
+    """Cubre sync RCON/query_port en settings, prueba webhook sin guardar, players multi-instancia y restart_safe."""
+    monkeypatch.setattr(settings, "ark_data_dir", tmp_path)
+    monkeypatch.setattr(settings, "backups_dir", tmp_path / "backups")
+    monkeypatch.setattr(settings, "cluster_dir", tmp_path / "clusters")
+    monkeypatch.setattr(ark_settings_manager, "config_dir", tmp_path / "ShooterGame" / "Saved" / "Config" / "LinuxServer")
+    monkeypatch.setattr(ark_settings_manager, "gus_file", ark_settings_manager.config_dir / "GameUserSettings.ini")
+    monkeypatch.setattr(ark_settings_manager, "game_file", ark_settings_manager.config_dir / "Game.ini")
+    monkeypatch.setattr(cluster_manager, "_config_file", tmp_path / "ark_cluster_instances.json")
+    monkeypatch.setattr(settings, "runtime_config", {})
+
+    rcon_sec = ArkRconClient("127.0.0.1", 27021, "old_sec")
+    monkeypatch.setattr(cluster_manager, "_instances", {
+        "main": {
+            "id": "main",
+            "name": "Principal (The Island)",
+            "map": "TheIsland",
+            "session_name": "ARK Server",
+            "server_port": 7777,
+            "query_port": 27015,
+            "rcon_port": 27020,
+            "alt_save_dir": "TheIsland",
+            "is_primary": True,
+            "enabled": True,
+        },
+        "rag": {
+            "id": "rag",
+            "name": "Ragnarok",
+            "map": "Ragnarok",
+            "session_name": "ARK Ragnarok",
+            "server_port": 7785,
+            "query_port": 27019,
+            "rcon_port": 27024,
+            "alt_save_dir": "Ragnarok",
+            "is_primary": False,
+            "enabled": True,
+        },
+    })
+    monkeypatch.setattr(cluster_manager, "_rcon_clients", {"main": process_manager.rcon, "rag": rcon_sec})
+
+    # 1. save_settings actualiza contraseña RCON en memoria y get_all_settings expone query_port
+    assert ark_settings_manager.save_settings({"server": {"admin_password": "NewMainRcon99"}}, instance_id="main") is True
+    assert process_manager.rcon.password == "NewMainRcon99"
+    sec_settings = ark_settings_manager.get_all_settings("rag")
+    assert sec_settings["query_port"] == 27019
+    assert sec_settings["server"]["query_port"] == 27019
+
+    client = _auth_client()
+
+    # 2. /api/webhooks/test acepta URL pública sin guardar y rechaza SSRF con 400
+    bad_test = client.post("/api/webhooks/test", json={"url": "http://127.0.0.1:9000/hook", "language": "es"})
+    assert bad_test.status_code == 400
+
+    with patch("app.routers.webhooks.webhook_manager.send_discord_embed", AsyncMock(return_value=True)) as mock_send:
+        ok_test = client.post("/api/webhooks/test", json={"url": "https://discord.com/api/webhooks/999/abc", "language": "en"})
+        assert ok_test.status_code == 200
+        assert ok_test.json()["success"] is True
+        mock_send.assert_awaited_once()
+        assert mock_send.call_args.kwargs["override_url"] == "https://discord.com/api/webhooks/999/abc"
+        assert mock_send.call_args.kwargs["override_lang"] == "en"
+
+    # 3. /api/players?instance=rag consulta la instancia secundaria y /api/server/restart_safe rechaza OFFLINE
+    monkeypatch.setattr(cluster_manager, "get_instance_status", lambda inst_id: "RUNNING" if inst_id == "rag" else "OFFLINE")
+    monkeypatch.setattr(rcon_sec, "list_players", AsyncMock(return_value=[{"name": "RagPlayer", "steam_id": "76561198000000099"}]))
+    p_res = client.get("/api/players?instance=rag")
+    assert p_res.status_code == 200
+    assert p_res.json()["online_count"] == 1
+    assert p_res.json()["online"][0]["name"] == "RagPlayer"
+
+    monkeypatch.setattr("app.main.process_manager.get_status", lambda: "OFFLINE")
+    rs_res = client.post("/api/server/restart_safe", json={"minutes": 5})
+    assert rs_res.status_code == 200
+    assert rs_res.json()["success"] is False
+
+    # 4. GET / oculta tab-installer cuando is_installed=True y lo muestra cuando is_installed=False
+    monkeypatch.setattr("app.main.process_manager.is_installed", lambda: True)
+    assert 'id="tab-installer"' not in client.get("/").text
+    monkeypatch.setattr("app.main.process_manager.is_installed", lambda: False)
+    assert 'id="tab-installer"' in client.get("/").text
+
+
+def test_phase3_health_endpoint_and_ark_ram_percent(monkeypatch):
+    """Verifica GET /health y ark_ram_percent=0.0 en MetricsManager cuando está OFFLINE."""
+    monkeypatch.setattr("app.main.process_manager.get_status", lambda: "OFFLINE")
+    client = TestClient(app)
+    res = client.get("/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert body["server_status"] == "OFFLINE"
+    assert body["version"] == settings.app_version
+
+    mm = MetricsManager(max_history=5)
+    monkeypatch.setattr(process_utils.psutil, "process_iter", lambda attrs=None: [])
+    process_utils.invalidate_ark_process_cache()
+    metrics = mm._collect_metrics()
+    assert metrics["ark_ram_percent"] == 0.0
+
+
+@pytest.mark.asyncio
+async def test_memory_leak_guards_cgroup_working_set_and_anti_oom_watchdog(tmp_path, monkeypatch):
+    """Verifica working-set cgroup v1/v2, niveles de alerta RAM, watchdog Anti-OOM 3-strikes y cotas de caché."""
+    from app.core.metrics_manager import get_cgroup_memory_usage
+    from app.core.activity_manager import ActivityManager, MAX_ACTIVITY_LOGS
+    from app.core import fs_utils
+    from app.routers import mods as mods_router
+
+    # 1. Cgroup v2 y v1 descuentan caché de archivos reclamable (inactive_file / total_inactive_file)
+    v2_cur = tmp_path / "memory.current"
+    v2_stat = tmp_path / "memory.stat"
+    v2_cur.write_text("10000000000", encoding="utf-8")
+    v2_stat.write_text("anon 6000000000\ninactive_file 3500000000\n", encoding="utf-8")
+    assert get_cgroup_memory_usage(cgroup2_cur=v2_cur, cgroup2_stat=v2_stat) == 6500000000
+
+    v1_cur = tmp_path / "memory.usage_in_bytes"
+    v1_stat = tmp_path / "memory.v1.stat"
+    v1_cur.write_text("8000000000", encoding="utf-8")
+    v1_stat.write_text("total_inactive_file 2000000000\n", encoding="utf-8")
+    assert get_cgroup_memory_usage(
+        cgroup2_cur=tmp_path / "missing_v2",
+        cgroup2_stat=tmp_path / "missing_v2_stat",
+        cgroup1_usage=v1_cur,
+        cgroup1_stat=v1_stat,
+    ) == 6000000000
+
+    # 2. Watchdog Anti-OOM: ignora 2 picos, actúa al 3er ciclo consecutivo (0 jugadores -> SaveWorld + restart inmediato)
+    ts = TaskScheduler()
+    monkeypatch.setattr(settings, "runtime_config", {
+        "auto_ram_restart_enabled": True,
+        "auto_ram_threshold_pct": 90,
+    })
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.get_status", lambda: "RUNNING")
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.broadcast_log", AsyncMock())
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.rcon.save_world", AsyncMock(return_value="Saved"))
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.rcon.list_players", AsyncMock(return_value=[]))
+    restart_mock = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.restart_server", restart_mock)
+    notify_mock = AsyncMock()
+    monkeypatch.setattr("app.core.task_scheduler.webhook_manager.notify_memory_guard", notify_mock)
+    monkeypatch.setattr(
+        "app.core.task_scheduler.metrics_manager.get_current_metrics_async",
+        AsyncMock(return_value={"ram_percent": 92.4, "ark_ram_percent": 91.0}),
+    )
+
+    await ts._check_memory_pressure()
+    await ts._check_memory_pressure()
+    assert ts._high_ram_strikes == 2
+    assert restart_mock.await_count == 0
+
+    await ts._check_memory_pressure()
+    assert ts._high_ram_strikes == 0
+    assert process_manager.rcon.save_world.await_count == 1
+    assert restart_mock.await_count == 1
+    notify_mock.assert_awaited_once_with(92.4, 90, immediate=True)
+
+    # Cooldown de 10 minutos impide disparos repetidos
+    await ts._check_memory_pressure()
+    assert ts._high_ram_strikes == 0
+
+    # Con jugadores online -> usa trigger_safe_restart(countdown_minutes=2)
+    ts._last_ram_guard_time = 0.0
+    monkeypatch.setattr("app.core.task_scheduler.process_manager.rcon.list_players", AsyncMock(return_value=[{"name": "Player1"}]))
+    safe_restart_mock = AsyncMock()
+    monkeypatch.setattr(ts, "trigger_safe_restart", safe_restart_mock)
+    for _ in range(3):
+        await ts._check_memory_pressure()
+    await asyncio.sleep(0)
+    notify_mock.assert_awaited_with(92.4, 90, immediate=False)
+    safe_restart_mock.assert_awaited_once_with(countdown_minutes=2)
+
+    # 3. API /api/tasks/config acota auto_ram_threshold_pct entre 70 y 98
+    monkeypatch.setattr(settings, "ark_data_dir", tmp_path)
+    monkeypatch.setattr(settings, "_config_file", tmp_path / "ark_panel_config.json")
+    client = _auth_client()
+    assert client.post("/api/tasks/config", json={"auto_ram_restart_enabled": True, "auto_ram_threshold_pct": 999}).status_code == 200
+    tcfg = client.get("/api/tasks/config").json()
+    assert tcfg["auto_ram_restart_enabled"] is True
+    assert tcfg["auto_ram_threshold_pct"] == 98
+
+    # 4. Cotas de caché en Workshop, fs_utils y ActivityManager
+    mods_router._WORKSHOP_CACHE.clear()
+    for idx in range(mods_router._MAX_WORKSHOP_CACHE + 20):
+        mods_router._WORKSHOP_CACHE[str(idx)] = ({"id": str(idx)}, float(idx) + 1e12)
+    mods_router._prune_workshop_cache(1e12)
+    assert len(mods_router._WORKSHOP_CACHE) <= mods_router._MAX_WORKSHOP_CACHE
+    mods_router._WORKSHOP_CACHE.clear()
+
+    fs_utils.invalidate_dir_size_cache()
+    for idx in range(fs_utils._MAX_DIR_SIZE_CACHE + 10):
+        fs_utils._DIR_SIZE_CACHE[f"/fake/{idx}"] = (idx, float(idx) + 1e12)
+    fs_utils.get_dir_size_cached(tmp_path, ttl_seconds=60.0)
+    assert len(fs_utils._DIR_SIZE_CACHE) <= fs_utils._MAX_DIR_SIZE_CACHE
+    fs_utils.invalidate_dir_size_cache()
+
+    am = ActivityManager(debounce_seconds=0)
+    am._file = tmp_path / "activity_test.json"
+    am._logs = [{"unix_time": 1e12, "category": "T", "message": "M", "user": "U"} for _ in range(MAX_ACTIVITY_LOGS + 50)]
+    am.log("Test", "Final")
+    assert len(am._logs) == MAX_ACTIVITY_LOGS

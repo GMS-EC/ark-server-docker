@@ -9,9 +9,11 @@
   </div>
 
   <div class="header-status">
-    <div id="status-pill" class="status-pill {% if not is_installed %}offline{% else %}{{ status.lower() }}{% endif %}">
+    {% set _st_raw = 'OFFLINE' if not is_installed else status %}
+    {% set _st_labels = {'RUNNING': 'EN LÍNEA', 'STARTING': 'INICIANDO', 'STOPPING': 'DETENIENDO', 'INSTALLING': 'INSTALANDO', 'OFFLINE': 'DETENIDO'} %}
+    <div id="status-pill" class="status-pill {{ _st_raw.lower() }}" data-status="{{ _st_raw }}">
       <span class="status-dot"></span>
-      <span id="status-text">{% if not is_installed %}OFFLINE{% else %}{{ status }}{% endif %}</span>
+      <span id="status-text">{{ _st_labels.get(_st_raw, _st_raw) }}</span>
     </div>
 
     <!-- Selector de Servidor / Mapa Activo en Clúster (Dinámico) -->

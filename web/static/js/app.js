@@ -1,3 +1,18 @@
+// --- Interceptar 401 Unauthorized globalmente (sesión expirada) ---
+(function installAuthFetchInterceptor() {
+    if (typeof window === "undefined" || typeof window.fetch !== "function" || window._arkAuthFetchInstalled) return;
+    window._arkAuthFetchInstalled = true;
+    const _nativeFetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+        const res = await _nativeFetch(...args);
+        if (res && res.status === 401 && window.location.pathname !== "/login" && !window._redirectingToLogin) {
+            window._redirectingToLogin = true;
+            window.location.href = "/login";
+        }
+        return res;
+    };
+})();
+
 // --- Sanitización XSS Global ---
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -48,12 +63,108 @@ let isAutoScroll = true;
 let commandHistory = JSON.parse(localStorage.getItem("ark_cmd_history") || "[]");
 let cmdHistoryIndex = -1;
 let cmdDraft = "";
+let currentServerStatus = "OFFLINE";
+let serverActionPending = false;
+
+const STATUS_LABELS = {
+    RUNNING: "EN LÍNEA",
+    STARTING: "INICIANDO",
+    STOPPING: "DETENIENDO",
+    INSTALLING: "INSTALANDO",
+    OFFLINE: "DETENIDO"
+};
+
+function formatStatusLabel(rawStatus) {
+    const key = String(rawStatus || "OFFLINE").toUpperCase();
+    return STATUS_LABELS[key] || key;
+}
+
+function applyServerStatusUI(rawStatus, uptimeFormatted = null) {
+    const st = String(rawStatus || "OFFLINE").toUpperCase();
+    const stClass = st.toLowerCase();
+    const label = formatStatusLabel(st);
+    currentServerStatus = st;
+
+    const statusPill = document.getElementById("status-pill");
+    if (statusPill) {
+        statusPill.className = `status-pill ${stClass}`;
+        statusPill.dataset.status = st;
+    }
+    const statusText = document.getElementById("status-text");
+    if (statusText) statusText.textContent = label;
+
+    const topStatus = document.getElementById("top-server-status");
+    if (topStatus) {
+        topStatus.textContent = label;
+        topStatus.className = `overview-val status-text-inline ${stClass}`;
+    }
+
+    const mobDot = document.getElementById("banner-mob-dot");
+    if (mobDot) mobDot.className = `status-dot ${stClass}`;
+
+    if (uptimeFormatted !== null && uptimeFormatted !== undefined) {
+        const topUptime = document.getElementById("top-server-uptime");
+        if (topUptime) topUptime.textContent = uptimeFormatted;
+    }
+
+    const btnStart = document.getElementById("btn-server-start");
+    const btnStop = document.getElementById("btn-server-stop");
+    const btnRestart = document.getElementById("btn-server-restart");
+    const lblStart = document.getElementById("btn-server-start-label");
+    const lblStop = document.getElementById("btn-server-stop-label");
+    const lblRestart = document.getElementById("btn-server-restart-label");
+
+    let startEnabled = false;
+    let stopEnabled = false;
+    let restartEnabled = false;
+    let startText = "Iniciar";
+    let stopText = "Detener";
+    const restartText = "Reiniciar";
+
+    if (!serverActionPending) {
+        if (st === "OFFLINE") {
+            startEnabled = true;
+        } else if (st === "STARTING") {
+            stopEnabled = true;
+            startText = "Iniciando...";
+        } else if (st === "RUNNING") {
+            stopEnabled = true;
+            restartEnabled = true;
+        } else if (st === "STOPPING") {
+            stopText = "Deteniendo...";
+        } else if (st === "INSTALLING") {
+            startText = "Instalando...";
+        }
+    }
+
+    if (btnStart) btnStart.disabled = !startEnabled;
+    if (btnStop) btnStop.disabled = !stopEnabled;
+    if (btnRestart) btnRestart.disabled = !restartEnabled;
+    if (lblStart) lblStart.textContent = startText;
+    if (lblStop) lblStop.textContent = stopText;
+    if (lblRestart) lblRestart.textContent = restartText;
+
+    const rconReady = (st === "RUNNING" && !serverActionPending);
+    document.querySelectorAll(".rcon-live-btn").forEach(btn => {
+        btn.disabled = !rconReady;
+    });
+    const consoleInput = document.getElementById("console-input");
+    if (consoleInput) {
+        consoleInput.disabled = !rconReady;
+        consoleInput.placeholder = rconReady
+            ? "Escribe un comando de ARK o RCON (ej. listplayers, cheat god, SaveWorld)..."
+            : `RCON no disponible mientras el servidor está ${label.toLowerCase()}...`;
+    }
+}
 
 // Inicialización
 document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") closeMobileSidebar();
     });
+
+    const initialStatus = document.getElementById("status-pill")?.dataset?.status || "OFFLINE";
+    applyServerStatusUI(initialStatus);
 
     initTabs();
     initWebSocket();
@@ -73,16 +184,38 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Restaurar pestaña activa guardada
+    const isUninstalledMode = Boolean(document.getElementById("tab-btn-installer"));
     const hash = window.location.hash ? window.location.hash.substring(1) : "";
-    const savedTab = hash || localStorage.getItem("ark_active_tab");
-    if (savedTab && savedTab !== "console" && document.getElementById(`tab-${savedTab}`)) {
-        switchTab(savedTab);
+    let savedTab = hash || localStorage.getItem("ark_active_tab");
+
+    if (isUninstalledMode) {
+        if (hash && hash !== "installer" && document.querySelector(`.nav-btn[data-tab="${hash}"]`) && document.getElementById(`tab-${hash}`)) {
+            switchTab(hash);
+        } else {
+            const activeNav = document.querySelector(".nav-btn.active");
+            const topbarTitle = document.getElementById("topbar-section-title");
+            if (activeNav && topbarTitle) {
+                const labelEl = activeNav.querySelector(".nav-label");
+                topbarTitle.textContent = (labelEl ? labelEl.textContent : activeNav.textContent).trim();
+            }
+        }
     } else {
-        const activeNav = document.querySelector(".nav-btn.active");
-        const topbarTitle = document.getElementById("topbar-section-title");
-        if (activeNav && topbarTitle) {
-            const labelEl = activeNav.querySelector(".nav-label");
-            topbarTitle.textContent = (labelEl ? labelEl.textContent : activeNav.textContent).trim();
+        if (savedTab === "installer") {
+            localStorage.setItem("ark_active_tab", "console");
+            if (hash === "installer" && window.history.replaceState) {
+                window.history.replaceState(null, null, "#console");
+            }
+            savedTab = "console";
+        }
+        if (savedTab && savedTab !== "console" && document.querySelector(`.nav-btn[data-tab="${savedTab}"]`) && document.getElementById(`tab-${savedTab}`)) {
+            switchTab(savedTab);
+        } else {
+            const activeNav = document.querySelector(".nav-btn.active");
+            const topbarTitle = document.getElementById("topbar-section-title");
+            if (activeNav && topbarTitle) {
+                const labelEl = activeNav.querySelector(".nav-label");
+                topbarTitle.textContent = (labelEl ? labelEl.textContent : activeNav.textContent).trim();
+            }
         }
     }
 });
@@ -162,6 +295,14 @@ function switchTab(tabId) {
 
     if (tabId === "mods") {
         loadMods();
+    }
+
+    if (tabId === "backups") {
+        loadBackups();
+    }
+
+    if (tabId === "settings") {
+        loadSettings();
     }
 
     if (tabId === "console") {
@@ -320,20 +461,40 @@ function initConsoleHistory() {
     });
 }
 
+async function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if (!ok) {
+        throw new Error("Clipboard copy failed");
+    }
+}
+
 async function copySteamConnectLink() {
+    let qPort = "27015";
     try {
-        const res = await fetch("/api/settings");
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        const res = await fetch(`/api/settings?instance=${instParam}`);
         const data = await res.json();
-        const qPort = data.query_port || "27015";
-        const host = window.location.hostname || "127.0.0.1";
-        const link = `steam://connect/${host}:${qPort}`;
-        await navigator.clipboard.writeText(link);
+        qPort = (data.server && data.server.query_port) || data.query_port || "27015";
+    } catch (_) {}
+    const host = window.location.hostname || "127.0.0.1";
+    const link = `steam://connect/${host}:${qPort}`;
+    try {
+        await copyTextToClipboard(link);
         showToast(`¡Enlace copiado! (${link})`, "success");
-    } catch (e) {
-        const host = window.location.hostname || "127.0.0.1";
-        const link = `steam://connect/${host}:27015`;
-        await navigator.clipboard.writeText(link);
-        showToast(`¡Enlace copiado! (${link})`, "success");
+    } catch (_) {
+        showToast(`Enlace Steam: ${link}`, "info");
     }
 }
 
@@ -368,20 +529,31 @@ function sendConsoleCommand() {
 
 // --- Controles de Servidor ---
 async function startServer() {
+    if (serverActionPending) return;
     if (currentInstanceId && currentInstanceId !== "main") {
         return startClusterInstance(currentInstanceId);
     }
+    serverActionPending = true;
+    applyServerStatusUI("STARTING", "Cargando...");
     showToast("Iniciando servidor de ARK...", "info");
-    const res = await fetch("/api/server/start", { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Servidor de ARK arrancado.", "success");
-    } else {
-        showToast("No se pudo iniciar el servidor.", "error");
+    try {
+        const res = await fetch("/api/server/start", { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+            showToast("Proceso de arranque iniciado. Cargando mundo y mods...", "success");
+        } else {
+            showToast("No se pudo iniciar el servidor.", "error");
+        }
+    } catch (e) {
+        showToast("Error de conexión al iniciar el servidor.", "error");
+    } finally {
+        serverActionPending = false;
+        await fetchMetricsOnce();
     }
 }
 
 async function stopServer() {
+    if (serverActionPending) return;
     if (currentInstanceId && currentInstanceId !== "main") {
         return stopClusterInstance(currentInstanceId);
     }
@@ -392,15 +564,25 @@ async function stopServer() {
         danger: true
     });
     if (!ok) return;
+    serverActionPending = true;
+    applyServerStatusUI("STOPPING", "Deteniendo...");
     showToast("Deteniendo servidor...", "info");
-    const res = await fetch("/api/server/stop", { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Servidor detenido.", "success");
+    try {
+        const res = await fetch("/api/server/stop", { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+            showToast("Servidor detenido.", "success");
+        }
+    } catch (e) {
+        showToast("Error de conexión al detener el servidor.", "error");
+    } finally {
+        serverActionPending = false;
+        await fetchMetricsOnce();
     }
 }
 
 async function restartServer() {
+    if (serverActionPending) return;
     if (currentInstanceId && currentInstanceId !== "main") {
         return restartClusterInstance(currentInstanceId);
     }
@@ -411,8 +593,17 @@ async function restartServer() {
         warning: true
     });
     if (!ok) return;
+    serverActionPending = true;
+    applyServerStatusUI("STOPPING", "Deteniendo...");
     showToast("Reiniciando servidor...", "info");
-    await fetch("/api/server/restart", { method: "POST" });
+    try {
+        await fetch("/api/server/restart", { method: "POST" });
+    } catch (e) {
+        showToast("Error de conexión al reiniciar el servidor.", "error");
+    } finally {
+        serverActionPending = false;
+        await fetchMetricsOnce();
+    }
 }
 
 // --- Acciones Rápidas de ARK ---
@@ -546,14 +737,15 @@ let metricsPollTimer = null;
 
 async function fetchMetricsOnce() {
     try {
-        const res = await fetch("/api/metrics");
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        const res = await fetch(`/api/metrics?instance=${instParam}`);
         const data = await res.json();
         const curr = data.current;
         const isOffline = curr.status === "OFFLINE";
 
-        // Actualizar Tarjetas de Métricas
+        // Tarjetas de Métricas
         if (document.getElementById("val-cpu")) document.getElementById("val-cpu").textContent = `${curr.cpu_percent}%`;
-        if (document.getElementById("val-ram")) document.getElementById("val-ram").textContent = `${curr.ram_used_gb} / ${curr.ram_total_gb} GB`;
+        if (document.getElementById("val-ram")) document.getElementById("val-ram").textContent = `Contenedor: ${curr.ram_used_gb} / ${curr.ram_total_gb} GB`;
         if (document.getElementById("val-ark-ram")) document.getElementById("val-ark-ram").textContent = `${curr.ark_ram_gb} GB`;
         if (document.getElementById("val-disk")) document.getElementById("val-disk").textContent = `${curr.disk_used_gb} / ${curr.disk_total_gb} GB`;
         const valDiskPct = document.getElementById("val-disk-pct");
@@ -601,8 +793,37 @@ async function fetchMetricsOnce() {
             }
         }
         const valRamPct = document.getElementById("val-ram-pct");
-        if (valRamPct && curr.ram_percent !== undefined) {
-            valRamPct.textContent = `${curr.ram_percent}%`;
+        if (valRamPct) {
+            const arkRamPct = curr.ark_ram_percent !== undefined ? curr.ark_ram_percent : (curr.ram_percent || 0);
+            valRamPct.textContent = `${arkRamPct}%`;
+            const ramLvl = curr.ram_alert_level || "normal";
+            valRamPct.className = `badge-xs mono ${ramLvl === "critical" ? "tone-danger" : (ramLvl === "warning" ? "tone-warning" : "tone-info")}`;
+        }
+        const ramBanner = document.getElementById("ram-alert-banner");
+        if (ramBanner) {
+            const ramAlertLvl = curr.ram_alert_level || "normal";
+            if (!isOffline && (ramAlertLvl === "critical" || ramAlertLvl === "warning")) {
+                ramBanner.style.display = "block";
+                const isCrit = ramAlertLvl === "critical";
+                ramBanner.style.borderColor = isCrit ? "#73262d" : "#694914";
+                ramBanner.style.backgroundColor = isCrit ? "#2c1418" : "#291e0c";
+                const ramIcon = document.getElementById("ram-alert-icon");
+                if (ramIcon) ramIcon.style.color = isCrit ? "#f85149" : "#d29922";
+                const ramTitle = document.getElementById("ram-alert-title");
+                if (ramTitle) {
+                    ramTitle.textContent = isCrit
+                        ? `Presión Crítica de Memoria RAM (${curr.ram_percent}%)`
+                        : `Advertencia de Consumo de RAM (${curr.ram_percent}%)`;
+                }
+                const ramDesc = document.getElementById("ram-alert-desc");
+                if (ramDesc) {
+                    ramDesc.textContent = isCrit
+                        ? `ARK usa ${curr.ark_ram_gb} GB (Contenedor: ${curr.ram_used_gb} / ${curr.ram_total_gb} GB). Riesgo de OOM Kill; el watchdog ejecutará SaveWorld y reinicio preventivo.`
+                        : `ARK usa ${curr.ark_ram_gb} GB (Contenedor: ${curr.ram_used_gb} / ${curr.ram_total_gb} GB). Considera programar un reinicio preventivo o ampliar mem_limit.`;
+                }
+            } else {
+                ramBanner.style.display = "none";
+            }
         }
 
         // Guardar max_players globalmente para sincronizar contadores
@@ -616,14 +837,8 @@ async function fetchMetricsOnce() {
             metricPlayers.textContent = `${pOnline} / ${pMax}`;
         }
 
-        // Actualizar Banner Superior
-        const topStatus = document.getElementById("top-server-status");
-        if (topStatus) {
-            topStatus.textContent = curr.status;
-            topStatus.className = `overview-val status-text-inline ${curr.status.toLowerCase()}`;
-        }
-        const topUptime = document.getElementById("top-server-uptime");
-        if (topUptime) topUptime.textContent = curr.uptime_formatted;
+        // Actualizar Banner Superior y Header Status Pill + Botones de Control
+        applyServerStatusUI(curr.status, curr.uptime_formatted);
         const topCpu = document.getElementById("top-server-cpu");
         if (topCpu) topCpu.textContent = `${isOffline ? 0.0 : curr.cpu_percent} %`;
         const topArkMem = document.getElementById("top-server-ark-memory");
@@ -637,40 +852,14 @@ async function fetchMetricsOnce() {
             topPlayers.textContent = `${pOnline} / ${pMax}`;
         }
 
-        // Header Status Pill
-        const statusPill = document.getElementById("status-pill");
-        if (statusPill) statusPill.className = `status-pill ${curr.status.toLowerCase()}`;
-        const statusText = document.getElementById("status-text");
-        if (statusText) statusText.textContent = curr.status;
-
-        // Stat Boxes de Consola
+        // Subtexto de CPU en Métricas
         const cpuValToDisplay = isOffline ? 0.0 : curr.cpu_percent;
-        const statCpuVal = document.getElementById("stat-cpu-val");
-        if (statCpuVal) statCpuVal.textContent = `${cpuValToDisplay}%`;
-        const statCpuBar = document.getElementById("stat-cpu-bar");
-        if (statCpuBar) statCpuBar.style.width = `${Math.min(cpuValToDisplay, 100)}%`;
-        const statCpuSub = document.getElementById("stat-cpu-subtext");
-        if (statCpuSub) {
-            statCpuSub.textContent = isOffline
-                ? "Servidor inactivo (0.0%)"
-                : `Carga Servidor ARK (Host: ${curr.host_cpu_percent || 0}%)`;
-        }
         const valCpuSub = document.getElementById("val-cpu-subtext");
         if (valCpuSub) {
             valCpuSub.textContent = isOffline
                 ? "Servidor inactivo (0.0%)"
                 : `Carga Servidor ARK (Host: ${curr.host_cpu_percent || 0}%)`;
         }
-
-        const statMemVal = document.getElementById("stat-mem-val");
-        if (statMemVal) statMemVal.textContent = `${curr.ark_ram_gb} GB`;
-        const statMemBar = document.getElementById("stat-mem-bar");
-        if (statMemBar) statMemBar.style.width = `${curr.ram_percent}%`;
-
-        const statDiskVal = document.getElementById("stat-disk-val");
-        if (statDiskVal) statDiskVal.textContent = `${curr.disk_used_gb} / ${curr.disk_total_gb} GB`;
-        const statDiskBar = document.getElementById("stat-disk-bar");
-        if (statDiskBar) statDiskBar.style.width = `${curr.disk_percent}%`;
 
         // Actualizar Gráfico
         if (metricsChart && data.history) {
@@ -736,7 +925,8 @@ function getAvatarGradient(name) {
 
 async function loadPlayers() {
     try {
-        const res = await fetch("/api/players");
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        const res = await fetch(`/api/players?instance=${instParam}`);
         const data = await res.json();
         playersCache = {
             online: data.online || [],
@@ -922,7 +1112,7 @@ function renderPlayersList() {
 
 function copySteamId(steamId) {
     if (!steamId) return;
-    navigator.clipboard.writeText(steamId).then(() => {
+    copyTextToClipboard(steamId).then(() => {
         showToast(`SteamID ${steamId} copiado al portapapeles.`, "success");
     }).catch(() => {
         showToast(`SteamID: ${steamId}`, "info");
@@ -939,7 +1129,8 @@ async function messagePlayer(steamId, name) {
     if (!msg || !msg.trim()) return;
 
     try {
-        const res = await fetch("/api/players/message", {
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        const res = await fetch(`/api/players/message?instance=${instParam}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ steam_id: steamId, message: msg.trim() })
@@ -964,7 +1155,8 @@ async function kickPlayer(steamId, name) {
     });
     if (!ok) return;
     try {
-        await fetch("/api/players/kick", {
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        await fetch(`/api/players/kick?instance=${instParam}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ steam_id: steamId })
@@ -985,7 +1177,8 @@ async function banPlayer(steamId, name) {
     });
     if (!ok) return;
     try {
-        await fetch("/api/players/ban", {
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        await fetch(`/api/players/ban?instance=${instParam}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ steam_id: steamId })
@@ -1005,7 +1198,8 @@ async function unbanPlayer(steamId, name) {
     });
     if (!ok) return;
     try {
-        await fetch("/api/players/unban", {
+        const instParam = encodeURIComponent(currentInstanceId || "main");
+        await fetch(`/api/players/unban?instance=${instParam}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ steam_id: steamId })
@@ -1120,6 +1314,11 @@ async function loadSettings() {
         const instParam = encodeURIComponent(currentInstanceId || "main");
         const res = await fetch(`/api/settings?instance=${instParam}`);
         const s = await res.json();
+
+        const instBadge = document.getElementById("settings-instance-badge");
+        if (instBadge) {
+            instBadge.textContent = `Nodo: ${s.instance_name || "Principal"} (${s.instance_id || "main"})`;
+        }
         
         // Servidor
         if (document.getElementById("cfg-session-name")) {
@@ -1129,7 +1328,6 @@ async function loadSettings() {
             document.getElementById("cfg-admin-pass").value = (s.server && s.server.admin_password) || "";
             document.getElementById("cfg-max-players").value = (s.server && s.server.max_players) || "20";
             if (document.getElementById("cfg-cluster-id")) document.getElementById("cfg-cluster-id").value = (s.server && s.server.cluster_id) || "";
-            if (document.getElementById("cfg-mods")) document.getElementById("cfg-mods").value = (s.server && s.server.mod_ids) || "";
             if (document.getElementById("cfg-additional-args")) document.getElementById("cfg-additional-args").value = (s.server && s.server.additional_args) || "";
             if (document.getElementById("cfg-battleeye")) document.getElementById("cfg-battleeye").value = String(!!(s.server && s.server.battleeye));
             if (document.getElementById("cfg-update-on-start")) document.getElementById("cfg-update-on-start").value = String(s.server && s.server.update_on_start !== false);
@@ -1181,7 +1379,6 @@ async function saveSettings(e) {
             admin_password: document.getElementById("cfg-admin-pass")?.value || "",
             max_players: parseInt(document.getElementById("cfg-max-players")?.value) || 20,
             cluster_id: document.getElementById("cfg-cluster-id")?.value || "",
-            mod_ids: document.getElementById("cfg-mods")?.value || "",
             additional_args: document.getElementById("cfg-additional-args")?.value || "",
             battleeye: document.getElementById("cfg-battleeye")?.value === "true",
             update_on_start: document.getElementById("cfg-update-on-start")?.value === "true",
@@ -1218,6 +1415,13 @@ async function saveSettings(e) {
         const data = await res.json();
         if (data.success) {
             showToast("Configuración guardada en GameUserSettings.ini y Game.ini", "success");
+            const topName = document.getElementById("top-server-name");
+            if (topName && (!currentInstanceId || currentInstanceId === "main") && payload.server.session_name) {
+                topName.textContent = payload.server.session_name;
+            }
+            loadSettings();
+            loadClusterInstances();
+            fetchMetricsOnce();
         } else {
             showToast("Error al guardar configuraciones.", "error");
         }
@@ -1247,6 +1451,8 @@ async function loadTaskSettings() {
         setVal("task-dino-wipe-enabled", String(!!cfg.auto_dino_wipe_enabled));
         setVal("task-dino-wipe-hours", cfg.auto_dino_wipe_hours || 24);
         setVal("task-restart-hours", cfg.auto_restart_hours || 0);
+        setVal("task-ram-guard-enabled", String(cfg.auto_ram_restart_enabled !== false));
+        setVal("task-ram-threshold", cfg.auto_ram_threshold_pct || 90);
     } catch (e) {
         console.error("Error al cargar configuración de tareas:", e);
     }
@@ -1268,7 +1474,9 @@ async function saveTaskSettings() {
         backup_max_count: parseInt(getVal("task-backup-max-count", "10")) || 10,
         auto_dino_wipe_enabled: getVal("task-dino-wipe-enabled", "false") === "true",
         auto_dino_wipe_hours: parseInt(getVal("task-dino-wipe-hours", "24")) || 24,
-        auto_restart_hours: parseInt(getVal("task-restart-hours", "0")) || 0
+        auto_restart_hours: parseInt(getVal("task-restart-hours", "0")) || 0,
+        auto_ram_restart_enabled: getVal("task-ram-guard-enabled", "true") === "true",
+        auto_ram_threshold_pct: Math.min(98, Math.max(70, parseInt(getVal("task-ram-threshold", "90")) || 90))
     };
 
     const btn = document.getElementById("btn-save-tasks");
@@ -1360,15 +1568,25 @@ async function loadTasksStatus() {
         }
         // Dino Wipe
         if (el("ts-wipe")) {
-            el("ts-wipe").textContent = cfg.auto_dino_wipe_hours
-                ? `cada ${cfg.auto_dino_wipe_hours}h · último: ${s.last_dino_wipe || "—"} · próximo ${fmtCountdown(s.next_dino_wipe_seconds)}`
+            el("ts-wipe").textContent = cfg.auto_dino_wipe_enabled
+                ? `cada ${cfg.auto_dino_wipe_hours || 24}h · último: ${s.last_dino_wipe || "—"} · próximo ${fmtCountdown(s.next_dino_wipe_seconds)}`
                 : "desactivado";
         }
         // Reinicio
         if (el("ts-restart")) {
-            el("ts-restart").textContent = cfg.auto_restart_hours
+            el("ts-restart").textContent = Number(cfg.auto_restart_hours) > 0
                 ? `cada ${cfg.auto_restart_hours}h · último: ${s.last_restart || "—"} · próximo ${fmtCountdown(s.next_restart_seconds)}`
                 : "desactivado";
+        }
+        // Anti-OOM RAM
+        if (el("ts-ram-guard")) {
+            const thresholdPct = cfg.auto_ram_threshold_pct || 90;
+            if (cfg.auto_ram_restart_enabled === false) {
+                el("ts-ram-guard").textContent = "desactivado";
+            } else {
+                const lastEv = s.last_ram_guard ? ` · último: ${s.last_ram_guard}` : "";
+                el("ts-ram-guard").textContent = `activo (>=${thresholdPct}%)${lastEv}`;
+            }
         }
         if (el("ts-cleanup")) el("ts-cleanup").textContent = s.last_cleanup || "pendiente (cada 24h)";
         if (el("ts-error-msg")) {
@@ -1684,6 +1902,36 @@ function showToast(message, type = "info") {
 }
 
 // --- Asistente de Configuración Inicial & Descarga ---
+function toggleWizardMod(modId, cardElem) {
+    const input = document.getElementById("wizard-mods");
+    if (!input) return;
+    let ids = input.value.split(",").map(s => s.trim()).filter(Boolean);
+    const tag = cardElem.querySelector(".mod-status-tag");
+
+    if (ids.includes(modId)) {
+        ids = ids.filter(id => id !== modId);
+        cardElem.style.borderColor = "var(--border-color)";
+        cardElem.style.backgroundColor = "var(--bg-subtle)";
+        if (tag) {
+            tag.textContent = "+ Añadir";
+            tag.style.backgroundColor = "var(--tone-info-bg)";
+            tag.style.borderColor = "var(--tone-info-border)";
+            tag.style.color = "var(--tone-info-text)";
+        }
+    } else {
+        ids.push(modId);
+        cardElem.style.borderColor = "#205938";
+        cardElem.style.backgroundColor = "#10261a";
+        if (tag) {
+            tag.innerHTML = `${uiIcon("check", 12)}<span>Añadido</span>`;
+            tag.style.backgroundColor = "#238636";
+            tag.style.borderColor = "#2ea043";
+            tag.style.color = "#ffffff";
+        }
+    }
+    input.value = ids.join(",");
+}
+
 function selectMap(mapName, element) {
     const hiddenInput = document.getElementById("wizard-map");
     if (hiddenInput) hiddenInput.value = mapName;
@@ -1786,9 +2034,14 @@ async function loadClusterInstances() {
             let onlineCount = 0;
 
             instances.forEach(inst => {
-                const isOnline = inst.status === "RUNNING";
+                const st = String(inst.status || "OFFLINE").toUpperCase();
+                const isOnline = st === "RUNNING";
+                const isStarting = st === "STARTING";
+                const isStopping = st === "STOPPING";
                 if (isOnline) onlineCount++;
                 const isSelected = inst.id === currentInstanceId;
+                const pillLabel = isOnline ? "En línea" : (isStarting ? "Iniciando..." : (isStopping ? "Deteniendo..." : "Detenido"));
+                const pillClass = st.toLowerCase();
 
                 const card = document.createElement("div");
                 card.className = "card";
@@ -1808,9 +2061,9 @@ async function loadClusterInstances() {
                                 Mapa oficial: <code style="color: #79c0ff; background-color: #132238; border: 1px solid #254b7c; padding: 2px 6px; border-radius: 4px;">${inst.map}</code>
                             </div>
                         </div>
-                        <span class="status-pill ${isOnline ? 'running' : 'offline'}" style="font-size: 0.74rem; padding: 3px 10px; flex-shrink: 0;">
+                        <span class="status-pill ${pillClass}" style="font-size: 0.74rem; padding: 3px 10px; flex-shrink: 0;">
                             <span class="status-dot"></span>
-                            <span>${isOnline ? 'En línea' : 'Detenido'}</span>
+                            <span>${pillLabel}</span>
                         </span>
                     </div>
 
@@ -1822,19 +2075,19 @@ async function loadClusterInstances() {
                     </div>
 
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 4px;">
-                        ${isOnline ? `
+                        ${(isOnline || isStarting) ? `
                             <button class="btn btn-outline" onclick="stopClusterInstance('${inst.id}')" style="padding: 7px 14px; font-size: 0.82rem; color: #ff7b72; background-color: #2c1418; border-color: #73262d;">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
                                 <span>Detener</span>
                             </button>
-                            <button class="btn btn-secondary" onclick="restartClusterInstance('${inst.id}')" style="padding: 7px 14px; font-size: 0.82rem;">
+                            <button class="btn btn-secondary" onclick="restartClusterInstance('${inst.id}')" ${isOnline ? '' : 'disabled'} style="padding: 7px 14px; font-size: 0.82rem;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                                 <span>Reiniciar</span>
                             </button>
                         ` : `
-                            <button class="btn btn-success" onclick="startClusterInstance('${inst.id}')" style="padding: 7px 16px; font-size: 0.82rem;">
+                            <button class="btn btn-success" onclick="startClusterInstance('${inst.id}')" ${isStopping ? 'disabled' : ''} style="padding: 7px 16px; font-size: 0.82rem;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                                <span>Iniciar</span>
+                                <span>${isStopping ? 'Deteniendo...' : 'Iniciar'}</span>
                             </button>
                         `}
                         <button class="btn btn-primary" onclick="onSwitchClusterServer('${inst.id}')" style="padding: 7px 18px; font-size: 0.82rem;">
@@ -1928,10 +2181,6 @@ function onSwitchClusterServer(instanceId) {
             const topPort = document.getElementById("top-server-port");
             const gPort = targetInst.server_port || targetInst.game_port;
             if (topPort && gPort) topPort.textContent = `${gPort} (UDP)`;
-            const topRcon = document.getElementById("top-server-rcon");
-            if (topRcon && targetInst.rcon_port) topRcon.textContent = `${targetInst.rcon_port} (Interno)`;
-            const topMap = document.getElementById("top-server-map");
-            if (topMap && targetInst.map) topMap.textContent = targetInst.map;
             const mobMap = document.getElementById("banner-mob-map");
             if (mobMap && targetInst.map) mobMap.textContent = targetInst.map;
             const singleMap = document.getElementById("cluster-single-map-name");
@@ -1961,6 +2210,7 @@ function onSwitchClusterServer(instanceId) {
     showToast(`Cambiando contexto a nodo: ${instanceId}`, "info");
 
     // Recargar datos para el nuevo mapa activo
+    fetchMetricsOnce();
     loadSettings();
     loadPlayers();
     loadClusterInstances();
@@ -2087,14 +2337,26 @@ async function submitNewInstance() {
 }
 
 async function startClusterInstance(instanceId) {
+    const isActive = instanceId === currentInstanceId;
+    if (isActive) {
+        serverActionPending = true;
+        applyServerStatusUI("STARTING", "Cargando...");
+    }
     showToast(`Iniciando mapa ${instanceId}...`, "info");
-    const res = await fetch(`/api/cluster/instances/${instanceId}/start`, { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast(`Servidor ${instanceId} iniciado.`, "success");
+    try {
+        const res = await fetch(`/api/cluster/instances/${instanceId}/start`, { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`Proceso de arranque iniciado para ${instanceId}.`, "success");
+        } else {
+            showToast(`Error al iniciar ${instanceId}.`, "error");
+        }
+    } finally {
+        if (isActive) {
+            serverActionPending = false;
+            await fetchMetricsOnce();
+        }
         loadClusterInstances();
-    } else {
-        showToast(`Error al iniciar ${instanceId}.`, "error");
     }
 }
 
@@ -2107,11 +2369,23 @@ async function stopClusterInstance(instanceId) {
     });
     if (!confirmed) return;
 
+    const isActive = instanceId === currentInstanceId;
+    if (isActive) {
+        serverActionPending = true;
+        applyServerStatusUI("STOPPING", "Deteniendo...");
+    }
     showToast(`Deteniendo ${instanceId}...`, "info");
-    const res = await fetch(`/api/cluster/instances/${instanceId}/stop`, { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast(`Servidor ${instanceId} detenido.`, "success");
+    try {
+        const res = await fetch(`/api/cluster/instances/${instanceId}/stop`, { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`Servidor ${instanceId} detenido.`, "success");
+        }
+    } finally {
+        if (isActive) {
+            serverActionPending = false;
+            await fetchMetricsOnce();
+        }
         loadClusterInstances();
     }
 }
@@ -2125,10 +2399,22 @@ async function restartClusterInstance(instanceId) {
     });
     if (!confirmed) return;
 
+    const isActive = instanceId === currentInstanceId;
+    if (isActive) {
+        serverActionPending = true;
+        applyServerStatusUI("STOPPING", "Deteniendo...");
+    }
     showToast(`Reiniciando ${instanceId}...`, "info");
-    await fetch(`/api/cluster/instances/${instanceId}/restart`, { method: "POST" });
-    showToast(`Reinicio enviado a ${instanceId}.`, "success");
-    loadClusterInstances();
+    try {
+        await fetch(`/api/cluster/instances/${instanceId}/restart`, { method: "POST" });
+        showToast(`Reinicio enviado a ${instanceId}.`, "success");
+    } finally {
+        if (isActive) {
+            serverActionPending = false;
+            await fetchMetricsOnce();
+        }
+        loadClusterInstances();
+    }
 }
 
 async function deleteClusterInstance(instanceId, name) {
@@ -2535,13 +2821,18 @@ async function saveWebhookSettings() {
 async function testWebhookNotification() {
     const input = document.getElementById("webhook-url");
     const url = input ? input.value.trim() : "";
+    const language = document.getElementById("webhook-lang")?.value || "es";
     if (!url) {
         showToast("Por favor ingresa primero la URL del Webhook.", "error");
         return;
     }
     showToast("Enviando notificación de prueba a Discord...", "info");
     try {
-        const res = await fetch("/api/webhooks/test", { method: "POST" });
+        const res = await fetch("/api/webhooks/test", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, language })
+        });
         const data = await res.json();
         if (data.success) {
             showToast("¡Notificación entregada con éxito a tu canal de Discord!", "success");
@@ -2596,7 +2887,7 @@ function renderActivityLogs(logs) {
     };
 
     const visible = logs.slice(0, 100);
-    const rows = visible.map(item => {
+    let rows = visible.map(item => {
         const color = categoryColors[item.category] || "#8b949e";
         return `
             <tr style="border-bottom: 1px solid var(--border-color);">

@@ -6,17 +6,17 @@
     <span class="badge tone-info mono">ARK RCON</span>
   </div>
   <div class="console-control-actions">
-    <button type="button" class="btn btn-success btn-sm" onclick="startServer()" title="Iniciar Servidor">
+    <button type="button" class="btn btn-success btn-sm" id="btn-server-start" onclick="startServer()" title="Iniciar Servidor">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      <span>Iniciar</span>
+      <span id="btn-server-start-label">Iniciar</span>
     </button>
-    <button type="button" class="btn btn-warning btn-sm" onclick="stopServer()" title="Detener Servidor">
+    <button type="button" class="btn btn-warning btn-sm" id="btn-server-stop" onclick="stopServer()" title="Detener Servidor">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
-      <span>Detener</span>
+      <span id="btn-server-stop-label">Detener</span>
     </button>
-    <button type="button" class="btn btn-outline btn-sm" onclick="restartServer()" title="Reiniciar Servidor">
+    <button type="button" class="btn btn-outline btn-sm" id="btn-server-restart" onclick="restartServer()" title="Reiniciar Servidor">
       {{ icon("refresh-cw", 14) }}
-      <span>Reiniciar</span>
+      <span id="btn-server-restart-label">Reiniciar</span>
     </button>
   </div>
 </div>
@@ -40,15 +40,15 @@
         {{ icon("download", 13) }}
         <span>Descargar Log</span>
       </a>
-      <button type="button" class="btn btn-outline btn-chip btn-chip-warning" onclick="triggerDinoWipe()" title="DestroyWildDinos (Dino Wipe)">
+      <button type="button" class="btn btn-outline btn-chip btn-chip-warning rcon-live-btn" onclick="triggerDinoWipe()" title="DestroyWildDinos (Dino Wipe)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
         <span>Dino Wipe</span>
       </button>
-      <button type="button" class="btn btn-outline btn-chip btn-chip-info" onclick="triggerSaveWorld()" title="Guardar Mundo (SaveWorld)">
+      <button type="button" class="btn btn-outline btn-chip btn-chip-info rcon-live-btn" onclick="triggerSaveWorld()" title="Guardar Mundo (SaveWorld)">
         {{ icon("save", 13) }}
         <span>Guardar Mundo</span>
       </button>
-      <button type="button" class="btn btn-outline btn-chip" onclick="triggerBroadcast()" title="Broadcast mensaje">
+      <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="triggerBroadcast()" title="Broadcast mensaje">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
         <span>Broadcast</span>
       </button>
@@ -70,7 +70,7 @@
   <div class="terminal-input-row">
     <span class="terminal-prompt terminal-prompt-char">&gt;</span>
     <input type="text" class="form-input flex-1" id="console-input" placeholder="Escribe un comando de ARK o RCON (ej. listplayers, cheat god, SaveWorld)..." autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') sendConsoleCommand()">
-    <button type="button" class="btn btn-primary btn-sm" onclick="sendConsoleCommand()">
+    <button type="button" class="btn btn-primary btn-sm rcon-live-btn" id="btn-console-send" onclick="sendConsoleCommand()">
       <span>Enviar</span>
     </button>
   </div>
@@ -78,14 +78,14 @@
   <!-- Barra de Comandos RCON Rápidos -->
   <div class="rcon-quick-row">
     <span class="rcon-quick-label">Comandos Rápidos RCON:</span>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('SetTimeOfDay 08:00')" title="Fija la hora del servidor a las 08:00 AM">{{ icon("sun", 13) }}<span>Día (08:00)</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('SetTimeOfDay 22:00')" title="Fija la hora del servidor a las 10:00 PM">{{ icon("moon", 13) }}<span>Noche (22:00)</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('listplayers')" title="Muestra supervivientes conectados con SteamID y ping">{{ icon("users", 13) }}<span>Listar Conectados</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('getchat')" title="Muestra los últimos mensajes del chat del servidor">{{ icon("message-square", 13) }}<span>Ver Chat In-Game</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('DestroyAll DroppedItemGeneric_C')" title="Elimina bolsas e ítems tirados en el suelo para reducir lag">{{ icon("trash-2", 13) }}<span>Limpiar Suelo (Anti-Lag)</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('slomo 0')" title="Pausa la simulación del mundo en caso de emergencia">{{ icon("pause", 13) }}<span>Pausar Juego</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('slomo 1')" title="Restaura la velocidad normal de simulación (1.0)">{{ icon("play", 13) }}<span>Reanudar (Slomo 1)</span></button>
-    <button type="button" class="btn btn-outline btn-chip" onclick="sendQuickRcon('DestroyUnconnectedWaterPipes true')" title="Elimina tuberías de agua y cables desconectados para reducir lag en bases antiguas">{{ icon("wrench", 13) }}<span>Limpiar Tuberías/Cables</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('SetTimeOfDay 08:00')" title="Fija la hora del servidor a las 08:00 AM">{{ icon("sun", 13) }}<span>Día (08:00)</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('SetTimeOfDay 22:00')" title="Fija la hora del servidor a las 10:00 PM">{{ icon("moon", 13) }}<span>Noche (22:00)</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('listplayers')" title="Muestra supervivientes conectados con SteamID y ping">{{ icon("users", 13) }}<span>Listar Conectados</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('getchat')" title="Muestra los últimos mensajes del chat del servidor">{{ icon("message-square", 13) }}<span>Ver Chat In-Game</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('DestroyAll DroppedItemGeneric_C')" title="Elimina bolsas e ítems tirados en el suelo para reducir lag">{{ icon("trash-2", 13) }}<span>Limpiar Suelo (Anti-Lag)</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('slomo 0')" title="Pausa la simulación del mundo en caso de emergencia">{{ icon("pause", 13) }}<span>Pausar Juego</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('slomo 1')" title="Restaura la velocidad normal de simulación (1.0)">{{ icon("play", 13) }}<span>Reanudar (Slomo 1)</span></button>
+    <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="sendQuickRcon('DestroyUnconnectedWaterPipes true')" title="Elimina tuberías de agua y cables desconectados para reducir lag en bases antiguas">{{ icon("wrench", 13) }}<span>Limpiar Tuberías/Cables</span></button>
   </div>
 </div>
 

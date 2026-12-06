@@ -17,10 +17,12 @@
 
     <!-- Main Tabs View Container -->
     <main class="main-container">
+    {% if not is_installed %}
     <!-- Tab 0: Asistente Inicial & Instalador -->
-    <section id="tab-installer" class="tab-pane {% if not is_installed %}active{% endif %}">
+    <section id="tab-installer" class="tab-pane active">
       {% include "tabs/installer.html" %}
     </section>
+    {% endif %}
 
     <!-- Tab 1: Consola & RCON -->
     <section id="tab-console" class="tab-pane {% if is_installed %}active{% endif %}">

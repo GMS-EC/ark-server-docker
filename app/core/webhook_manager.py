@@ -120,6 +120,7 @@ class WebhookManager:
             "BACKUP_OK": "backup",
             "BACKUP_FAIL": "backup",
             "RESTART": "restart",
+            "MEMORY_GUARD": "restart",
             "WILD_DINOS_WIPED": "dino_wipe",
             "RESTORE_OK": "backup",
             "PLAYER_JOIN": "players",
@@ -131,8 +132,18 @@ class WebhookManager:
             return True
         return bool(events.get(event_key, True))
 
-    async def send_discord_embed(self, event_type: str, custom_description: Optional[str] = None) -> bool:
-        webhook_url = (settings.runtime_config.get("discord_webhook_url", "") or os.getenv("DISCORD_WEBHOOK_URL", "")).strip()
+    async def send_discord_embed(
+        self,
+        event_type: str,
+        custom_description: Optional[str] = None,
+        override_url: Optional[str] = None,
+        override_lang: Optional[str] = None,
+    ) -> bool:
+        webhook_url = (
+            override_url
+            if override_url is not None
+            else (settings.runtime_config.get("discord_webhook_url", "") or os.getenv("DISCORD_WEBHOOK_URL", ""))
+        ).strip()
         if not webhook_url:
             return False
 
@@ -144,7 +155,7 @@ class WebhookManager:
             logger.debug(f"Notificación de Discord para evento {event_type} deshabilitada por configuración del usuario.")
             return True
 
-        lang = self._get_lang()
+        lang = (override_lang or self._get_lang()).lower()
         color = 3447003
         title = "ℹ️ Notificación de ARK"
         status_text = "🟢 Online"
@@ -184,6 +195,11 @@ class WebhookManager:
             status_text = "🔄 Reiniciando / Restarting"
             title = "🔄 Server Restart Sequence" if lang == "en" else "🔄 Secuencia de Reinicio Programado"
             desc = custom_description or ("Server restart sequence initiated with in-game warnings." if lang == "en" else "Secuencia de reinicio iniciada con avisos in-game.")
+        elif event_type == "MEMORY_GUARD":
+            color = 15158332  # Red (#E74C3C)
+            status_text = "⚠️ Memoria Crítica / High RAM"
+            title = "⚠️ Anti-OOM Memory Protection" if lang == "en" else "⚠️ Protección Anti-OOM de Memoria"
+            desc = custom_description or ("Critical RAM usage detected. World saved and preventive restart initiated to avoid OOM crash." if lang == "en" else "Uso crítico de RAM detectado. Mundo guardado y reinicio preventivo iniciado para evitar caída OOM.")
         elif event_type == "WILD_DINOS_WIPED":
             color = 15105570  # Orange (#E67E22)
             status_text = "🦕 Dino Wipe"
@@ -273,6 +289,16 @@ class WebhookManager:
         lang = self._get_lang()
         msg = f"Scheduled restart (every {interval_hours}h) initiated. 5 minutes in-game warning countdown." if lang == "en" else f"Reinicio periódico (cada {interval_hours}h) iniciado. Cuenta atrás de 5 minutos con avisos in-game."
         await self.send_discord_embed("RESTART", msg)
+
+    async def notify_memory_guard(self, ram_pct: float, threshold_pct: int, immediate: bool = False):
+        lang = self._get_lang()
+        if lang == "en":
+            action = "immediate preventive restart (0 players online)" if immediate else "2-minute preventive restart countdown"
+            msg = f"Sustained RAM usage at `{ram_pct:.1f}%` (threshold `{threshold_pct}%`). Executed `SaveWorld` and {action}."
+        else:
+            action = "reinicio preventivo inmediato (0 jugadores online)" if immediate else "cuenta regresiva preventiva de 2 minutos"
+            msg = f"Uso sostenido de RAM en `{ram_pct:.1f}%` (umbral `{threshold_pct}%`). Se ejecutó `SaveWorld` y {action}."
+        await self.send_discord_embed("MEMORY_GUARD", msg)
 
     async def notify_dino_wipe(self):
         await self.send_discord_embed("WILD_DINOS_WIPED")

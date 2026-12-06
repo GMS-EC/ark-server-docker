@@ -12,6 +12,25 @@
   </div>
 </div>
 
+<!-- Banner Inteligente de Alerta de Presión de Memoria RAM (80% Advertencia / 90% Crítico) -->
+<div id="ram-alert-banner" class="disk-alert-banner" style="display: none;">
+  <div class="disk-alert-row">
+    <div class="disk-alert-info">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="ram-alert-icon" class="disk-alert-icon">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>
+        <div id="ram-alert-title" class="disk-alert-title">Advertencia de Consumo de Memoria RAM</div>
+        <div id="ram-alert-desc" class="disk-alert-desc">El servidor ARK se acerca al límite de memoria del contenedor.</div>
+      </div>
+    </div>
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-outline btn-chip" onclick="switchTab('tasks')">Configurar Anti-OOM</button>
+      <button type="button" class="btn btn-outline btn-chip rcon-live-btn" onclick="triggerSaveWorld()">Guardar Mundo</button>
+    </div>
+  </div>
+</div>
+
 <!-- Banner Inteligente de Alerta de Espacio en Disco (75% Advertencia / 90% Crítico) -->
 <div id="disk-alert-banner" class="disk-alert-banner" style="display: none;">
   <div class="disk-alert-row">

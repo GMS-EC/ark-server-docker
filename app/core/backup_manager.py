@@ -254,8 +254,8 @@ class BackupManager:
         if not target_file:
             return {"success": False, "error": "El archivo de respaldo no existe."}
 
-        was_running = process_manager.get_status() == "RUNNING"
-        if was_running:
+        was_active = process_manager.get_status() in ("RUNNING", "STARTING")
+        if was_active:
             await process_manager.broadcast_log("[ARK Server Manager] Deteniendo servidor para restaurar copia de seguridad...")
             await process_manager.stop_server()
             await asyncio.sleep(2)
@@ -319,7 +319,7 @@ class BackupManager:
             await asyncio.to_thread(_do_extract)
             await process_manager.broadcast_log(f"[ARK Server Manager] Copia '{filename}' restaurada exitosamente.")
             await webhook_manager.notify_restore(filename)
-            if was_running:
+            if was_active:
                 await process_manager.start_server()
             return {"success": True}
         except Exception as e:

@@ -200,35 +200,3 @@
     </div>
   </form>
 </div>
-
-<script>
-function toggleWizardMod(modId, cardElem) {
-  const input = document.getElementById("wizard-mods");
-  if (!input) return;
-  let ids = input.value.split(",").map(s => s.trim()).filter(Boolean);
-  const tag = cardElem.querySelector(".mod-status-tag");
-  
-  if (ids.includes(modId)) {
-    ids = ids.filter(id => id !== modId);
-    cardElem.style.borderColor = "var(--border-color)";
-    cardElem.style.backgroundColor = "var(--bg-subtle)";
-    if (tag) {
-      tag.textContent = "+ Añadir";
-      tag.style.backgroundColor = "var(--tone-info-bg)";
-      tag.style.borderColor = "var(--tone-info-border)";
-      tag.style.color = "var(--tone-info-text)";
-    }
-  } else {
-    ids.push(modId);
-    cardElem.style.borderColor = "#205938";
-    cardElem.style.backgroundColor = "#10261a";
-    if (tag) {
-      tag.innerHTML = `<svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Añadido</span>`;
-      tag.style.backgroundColor = "#238636";
-      tag.style.borderColor = "#2ea043";
-      tag.style.color = "#ffffff";
-    }
-  }
-  input.value = ids.join(",");
-}
-</script>

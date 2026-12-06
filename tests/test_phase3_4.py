@@ -158,3 +158,75 @@ def test_app_version_synced_from_changelog_and_footer_only(tmp_path, monkeypatch
     assert "/static/sw.js?v=2.9.4" in res.text
     assert "/static/js/app.js?v=2.9.4" in res.text
     assert "sidebar-version" not in res.text
+
+
+def test_console_control_buttons_and_opaque_status_pills():
+    """Verifica IDs de control, clase rcon-live-btn, pills opacas y sincronización de estado en app.js."""
+    console_html = (REPO_ROOT / "web" / "templates" / "tabs" / "console.html").read_text(encoding="utf-8")
+    style_css = (REPO_ROOT / "web" / "static" / "css" / "style.css").read_text(encoding="utf-8")
+    app_js = (REPO_ROOT / "web" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+
+    for btn_id in ('id="btn-server-start"', 'id="btn-server-stop"', 'id="btn-server-restart"'):
+        assert btn_id in console_html
+    assert "rcon-live-btn" in console_html
+
+    for rule in (".status-pill.running", ".status-pill.stopping", ".status-pill.installing", ".btn:disabled"):
+        assert rule in style_css
+    for forbidden in ("rgba(", "hsla(", "opacity:", "backdrop-filter"):
+        assert forbidden not in style_css
+
+    assert "applyServerStatusUI" in app_js
+    assert "/api/metrics?instance=" in app_js
+
+
+def test_phase1_audit_log_and_settings_mods_preservation():
+    """Verifica let rows en renderActivityLogs y ausencia de #cfg-mods en settings/saveSettings."""
+    app_js = (REPO_ROOT / "web" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    settings_html = (REPO_ROOT / "web" / "templates" / "tabs" / "settings.html").read_text(encoding="utf-8")
+
+    assert "let rows = visible.map" in app_js
+    assert "const rows = visible.map" not in app_js
+    assert 'id="cfg-mods"' not in settings_html
+    assert "cfg-mods" not in app_js
+
+
+def test_phase2_frontend_session_clipboard_and_cluster_fixes():
+    """Verifica interceptor 401, copyTextToClipboard, auto_dino_wipe_enabled y botones rcon-live-btn."""
+    app_js = (REPO_ROOT / "web" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    files_js = (REPO_ROOT / "web" / "static" / "js" / "files.js").read_text(encoding="utf-8")
+    players_html = (REPO_ROOT / "web" / "templates" / "tabs" / "players.html").read_text(encoding="utf-8")
+    tasks_html = (REPO_ROOT / "web" / "templates" / "tabs" / "tasks.html").read_text(encoding="utf-8")
+
+    assert "installAuthFetchInterceptor" in app_js
+    assert "xhr.status === 401" in files_js
+    assert "copyTextToClipboard" in app_js
+    assert "cfg.auto_dino_wipe_enabled" in app_js
+    assert "settings-instance-badge" in app_js
+    assert "rcon-live-btn" in players_html
+    assert "rcon-live-btn" in tasks_html
+
+
+def test_phase3_cleanup_no_emojis_no_inline_installer_script_and_no_dead_ids():
+    """Verifica ausencia de emojis en web/player_manager, ausencia de script inline en installer.html y limpieza de IDs."""
+    import re
+    emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+
+    pm_text = (REPO_ROOT / "app" / "core" / "player_manager.py").read_text(encoding="utf-8")
+    assert not emoji_re.findall(pm_text)
+
+    for p in (REPO_ROOT / "web").rglob("*"):
+        if p.is_file() and p.suffix in (".html", ".js", ".css"):
+            assert not emoji_re.findall(p.read_text(encoding="utf-8")), f"Emoji encontrado en {p}"
+
+    installer_html = (REPO_ROOT / "web" / "templates" / "tabs" / "installer.html").read_text(encoding="utf-8")
+    assert "<script>" not in installer_html
+
+    app_js = (REPO_ROOT / "web" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    files_js = (REPO_ROOT / "web" / "static" / "js" / "files.js").read_text(encoding="utf-8")
+    assert "function toggleWizardMod" in app_js
+    assert 'tabId === "backups"' in app_js
+    assert 'tabId === "settings"' in app_js
+    for dead_id in ("stat-cpu-val", "stat-mem-val", "stat-disk-val", "top-server-rcon", "top-server-map"):
+        assert dead_id not in app_js
+    for dead_id in ("files-scroll-container", "floating-upload-manager", "upload-mgr-body", "upload-mgr-title"):
+        assert dead_id not in files_js

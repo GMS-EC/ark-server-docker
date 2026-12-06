@@ -119,8 +119,6 @@ const Files = {
 
   async loadDirectory(path = '', preserveScroll = false) {
     const isSameFolder = (path === this.currentPath);
-    const scrollContainer = document.getElementById('files-scroll-container');
-    const prevScrollTop = (preserveScroll || isSameFolder) && scrollContainer ? scrollContainer.scrollTop : 0;
     const prevWindowScroll = (preserveScroll || isSameFolder) ? window.scrollY : null;
 
     this.currentPath = path;
@@ -163,9 +161,6 @@ const Files = {
         this.filter(filterInput.value);
       }
 
-      if (scrollContainer && prevScrollTop > 0) {
-        scrollContainer.scrollTop = prevScrollTop;
-      }
       if (prevWindowScroll !== null) {
         window.scrollTo({ top: prevWindowScroll, behavior: 'instant' });
       }
@@ -846,9 +841,9 @@ const Files = {
   },
 
   renderUploadManager() {
-    const mgr = document.getElementById('upload-manager-widget') || document.getElementById('floating-upload-manager');
-    const body = document.getElementById('upload-widget-body') || document.getElementById('upload-mgr-body');
-    const title = document.getElementById('upload-widget-title') || document.getElementById('upload-mgr-title');
+    const mgr = document.getElementById('upload-manager-widget');
+    const body = document.getElementById('upload-widget-body');
+    const title = document.getElementById('upload-widget-title');
     if (!mgr || !body) return;
 
     if (this.uploadQueue.length === 0) {
@@ -896,7 +891,7 @@ const Files = {
   closeUploadManager() {
     this.uploadQueue = this.uploadQueue.filter(u => u.status === 'uploading' || u.status === 'pending');
     if (this.uploadQueue.length === 0) {
-      const mgr = document.getElementById('upload-manager-widget') || document.getElementById('floating-upload-manager');
+      const mgr = document.getElementById('upload-manager-widget');
       if (mgr) mgr.style.display = 'none';
     } else {
       this.renderUploadManager();
@@ -955,6 +950,13 @@ const Files = {
       };
 
       xhr.onload = () => {
+        if (xhr.status === 401) {
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login';
+          }
+          resolve();
+          return;
+        }
         if (xhr.status >= 200 && xhr.status < 300) {
           item.status = 'done';
           item.progress = 100;

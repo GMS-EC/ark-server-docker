@@ -6,6 +6,7 @@ from typing import Dict, Any, Optional, Tuple
 
 from app.config import settings
 from app.core.cluster_manager import cluster_manager
+from app.core.process_manager import process_manager
 from app.core.fs_utils import atomic_write_text
 
 # Expresiones regulares precompiladas para parseo y actualización de archivos .ini
@@ -198,16 +199,25 @@ class ArkSettingsManager:
         default_adm_pass = inst.get("rcon_password", settings.admin_ark_password) if inst else settings.admin_ark_password
         default_max_p = str(inst.get("max_players", settings.max_players)) if inst else str(settings.max_players)
         default_world = inst.get("map", settings.world) if inst else settings.world
+        srv_port = int(inst.get("server_port", settings.server_port)) if inst else settings.server_port
+        qry_port = int(inst.get("query_port", settings.query_port)) if inst else settings.query_port
+        rc_port = int(inst.get("rcon_port", settings.rcon_port)) if inst else settings.rcon_port
 
         return {
             "instance_id": instance_id if inst else "main",
             "instance_name": inst.get("name", "Principal") if inst else "Principal",
+            "server_port": srv_port,
+            "query_port": qry_port,
+            "rcon_port": rc_port,
             "server": {
                 "session_name": gus_settings.get("SessionName", default_session),
                 "server_password": gus_settings.get("ServerPassword", default_srv_pass),
                 "admin_password": gus_settings.get("ServerAdminPassword", default_adm_pass),
                 "max_players": gus_settings.get("MaxPlayers", default_max_p),
                 "world": default_world,
+                "server_port": srv_port,
+                "query_port": qry_port,
+                "rcon_port": rc_port,
                 "mod_ids": settings.runtime_config.get("mod_ids", os.getenv("MOD_IDS", "")),
                 "cluster_id": settings.runtime_config.get("cluster_id", os.getenv("CLUSTER_ID", "")),
                 "cluster_dir_override": settings.runtime_config.get("cluster_dir_override", os.getenv("CLUSTER_DIR_OVERRIDE", "/home/steam/clusters")),
@@ -261,6 +271,10 @@ class ArkSettingsManager:
                 if "admin_password" in srv:
                     inst_updates["rcon_password"] = srv["admin_password"]
                     gus_updates["ServerAdminPassword"] = srv["admin_password"]
+                    rcon_cli = cluster_manager._rcon_clients.get(instance_id)
+                    if rcon_cli and srv["admin_password"]:
+                        rcon_cli.password = srv["admin_password"]
+                        rcon_cli._authenticated = False
                 if "max_players" in srv:
                     try:
                         inst_updates["max_players"] = int(srv["max_players"])
@@ -286,6 +300,9 @@ class ArkSettingsManager:
                     settings.admin_ark_password = srv["admin_password"]
                     runtime_updates["admin_ark_password"] = srv["admin_password"]
                     gus_updates["ServerAdminPassword"] = srv["admin_password"]
+                    if srv["admin_password"] and process_manager.rcon:
+                        process_manager.rcon.password = srv["admin_password"]
+                        process_manager.rcon._authenticated = False
                 if "max_players" in srv:
                     try:
                         settings.max_players = int(srv["max_players"])
@@ -299,6 +316,16 @@ class ArkSettingsManager:
                         runtime_updates[k] = srv[k]
                 if runtime_updates:
                     settings.save_runtime_config(runtime_updates)
+                if "main" in cluster_manager._instances:
+                    main_inst = cluster_manager._instances["main"]
+                    map_title = "The Island" if settings.world.lower() == "theisland" else settings.world
+                    main_inst["map"] = settings.world
+                    main_inst["name"] = f"Principal ({map_title})"
+                    main_inst["session_name"] = settings.session_name
+                    main_inst["server_password"] = settings.server_password
+                    main_inst["rcon_password"] = settings.admin_ark_password
+                    main_inst["max_players"] = settings.max_players
+                    cluster_manager._save_instances()
 
         if "multipliers" in payload:
             m = payload["multipliers"]

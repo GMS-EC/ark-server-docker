@@ -10,7 +10,7 @@ from app.core.fs_utils import atomic_write_json
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 _CHANGELOG_VERSION_PATTERN = re.compile(r"^##\s+\[(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\]")
-_DEFAULT_APP_VERSION = "2.1.0"
+_DEFAULT_APP_VERSION = "2.2.0"
 _version_cache_lock = threading.Lock()
 _version_cache: Dict[str, Any] = {"path": None, "mtime_ns": None, "version": _DEFAULT_APP_VERSION}
 

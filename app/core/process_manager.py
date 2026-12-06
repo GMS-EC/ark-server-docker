@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import time
 import shutil
@@ -13,6 +14,8 @@ from fastapi import WebSocket
 from app.config import settings
 from app.core.process_utils import find_ark_processes, invalidate_ark_process_cache
 from app.core.rcon_client import ArkRconClient
+
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 class ProcessManager:
@@ -29,10 +32,14 @@ class ProcessManager:
         self.log_buffer: Deque[str] = deque(maxlen=1000)
         self._reader_task: Optional[asyncio.Task] = None
         self._log_file_task: Optional[asyncio.Task] = None
+        self._readiness_task: Optional[asyncio.Task] = None
         self.started_at: Optional[float] = None
+        self.boot_started_at: Optional[float] = None
         self._intentional_stop: bool = False
         self._server_up_detected: bool = False
         self._is_simulation: bool = False
+        self._bg_monitoring_enabled: bool = False
+        self._external_attach: bool = False
 
         # Cliente RCON dedicado
         self.rcon = ArkRconClient(
@@ -46,31 +53,76 @@ class ProcessManager:
         bin_path = settings.ark_data_dir / "ShooterGame" / "Binaries" / "Linux" / "ShooterGameServer"
         return bin_path.exists()
 
+    def _cancel_readiness_task(self) -> None:
+        if self._readiness_task and not self._readiness_task.done():
+            self._readiness_task.cancel()
+        self._readiness_task = None
+
+    def _mark_offline(self) -> None:
+        self.status = "OFFLINE"
+        self.started_at = None
+        self.boot_started_at = None
+        self._server_up_detected = False
+        self._external_attach = False
+        self._is_simulation = False
+
+    def _get_process_create_time(self) -> Optional[float]:
+        pid = self.get_server_pid()
+        if not pid:
+            return None
+        try:
+            return psutil.Process(pid).create_time()
+        except Exception:
+            return None
+
+    def ensure_readiness_watcher(self, external_attach: bool = False) -> None:
+        self._external_attach = external_attach
+        if self._readiness_task is None or self._readiness_task.done():
+            try:
+                loop = asyncio.get_running_loop()
+                self._readiness_task = loop.create_task(self._watch_server_readiness())
+            except RuntimeError:
+                pass
+
     def get_status(self) -> str:
         if self.status in ("INSTALLING", "STOPPING"):
             return self.status
 
         if self.status == "STARTING":
             if self.process and self.process.returncode is not None:
-                self.status = "OFFLINE"
+                if not bool(find_ark_processes(port=settings.server_port, ttl=1.5, force_refresh=True)) and not self._is_simulation:
+                    self._mark_offline()
+                    return "OFFLINE"
+                return "STARTING"
+            if not self.process and not self._is_ark_process_running():
+                self._mark_offline()
                 return "OFFLINE"
             return "STARTING"
 
         is_running = self._is_ark_process_running()
 
         if not is_running:
-            self.status = "OFFLINE"
+            self._mark_offline()
             return "OFFLINE"
 
         if self.status == "OFFLINE":
+            if self._bg_monitoring_enabled:
+                self.status = "STARTING"
+                self.boot_started_at = time.time()
+                self.started_at = None
+                self.ensure_readiness_watcher(external_attach=True)
+                return "STARTING"
             self.status = "RUNNING"
+            if not self.started_at:
+                self.started_at = self._get_process_create_time() or time.time()
             return "RUNNING"
 
         return self.status
 
     def _is_ark_process_running(self, force_refresh: bool = False) -> bool:
         if self.process and self.process.returncode is None:
-            return True
+            if self._is_simulation or self.status == "STARTING":
+                return True
         return bool(
             find_ark_processes(
                 port=settings.server_port,
@@ -87,7 +139,7 @@ class ProcessManager:
 
     async def broadcast_log(self, message: str) -> None:
         """Añade un log al buffer y lo difunde a todos los clientes web conectados."""
-        clean_line = message.rstrip("\r\n")
+        clean_line = _ANSI_ESCAPE_RE.sub("", message).rstrip("\r\n")
         if not clean_line:
             return
         self.log_buffer.append(clean_line)
@@ -200,7 +252,10 @@ class ProcessManager:
 
         self.status = "STARTING"
         self._intentional_stop = False
-        self.started_at = time.time()
+        self._external_attach = False
+        self._server_up_detected = False
+        self.boot_started_at = time.time()
+        self.started_at = None
         await self.broadcast_log(f"[ARK Server Manager] Iniciando servidor de ARK ({settings.session_name} - Mapa: {settings.world})...")
 
         start_script = settings.base_dir / "scripts" / "start.sh"
@@ -233,8 +288,22 @@ class ProcessManager:
             start_env["RCON_PORT"] = str(settings.rcon_port)
             start_env["RCON_ENABLED"] = "True" if settings.rcon_enabled else "False"
             start_env["CLUSTER_DIR_OVERRIDE"] = str(settings.cluster_dir)
+            gus_ini = settings.ark_data_dir / "ShooterGame" / "Saved" / "Config" / "LinuxServer" / "GameUserSettings.ini"
+            if gus_ini.exists():
+                for legacy_key in (
+                    "XP_MULTIPLIER",
+                    "TAME_SPEED_MULTIPLIER",
+                    "HARVEST_AMOUNT_MULTIPLIER",
+                    "HATCH_SPEED_MULTIPLIER",
+                    "MATURATION_SPEED_MULTIPLIER",
+                    "MATING_INTERVAL_MULTIPLIER",
+                    "CRAFT_SPEED_MULTIPLIER",
+                    "SERVER_PVE",
+                ):
+                    start_env.pop(legacy_key, None)
 
             self._cancel_log_file_task()
+            self._cancel_readiness_task()
 
             self.process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -246,10 +315,10 @@ class ProcessManager:
             self._log_file_task = asyncio.create_task(self._stream_log_file())
             self.status = "STARTING"
             await self.broadcast_log(f"[ARK Server Manager] Proceso de arranque iniciado (PID: {self.process.pid}). Cargando mundo y mods en memoria...")
-            asyncio.create_task(self._watch_server_readiness())
+            self.ensure_readiness_watcher(external_attach=False)
             return True
         except Exception as e:
-            self.status = "OFFLINE"
+            self._mark_offline()
             await self.broadcast_log(f"[ARK Server Manager] Error al iniciar el servidor: {e}")
             return False
 
@@ -260,7 +329,7 @@ class ProcessManager:
             line = await process.stdout.readline()
             if not line:
                 break
-            decoded = line.decode("utf-8", errors="replace")
+            decoded = _ANSI_ESCAPE_RE.sub("", line.decode("utf-8", errors="replace"))
             if "Server is up" in decoded or "Server is ready" in decoded:
                 self._server_up_detected = True
                 await self.broadcast_log(f"[ARK Server Manager] [INFO] Motor del juego iniciado internamente. Verificando disponibilidad en Steam Query (puerto {settings.query_port} UDP) antes de dar apertura...")
@@ -274,7 +343,8 @@ class ProcessManager:
 
         if not self._intentional_stop:
             await self.broadcast_log("[ARK Server Manager] El servidor de ARK se ha detenido.")
-        self.status = "OFFLINE"
+        self._cancel_readiness_task()
+        self._mark_offline()
         self._cancel_log_file_task()
         await self.rcon.disconnect()
 
@@ -360,12 +430,17 @@ class ProcessManager:
 
     async def _watch_server_readiness(self):
         """Monitorea hasta que ShooterGameServer responda a RCON o complete la carga."""
-        start_time = time.time()
+        start_time = self.boot_started_at or time.time()
+        was_external = self._external_attach
+        first_iteration = was_external
         last_heartbeat = start_time
         await self.broadcast_log("[ARK Server Manager] [INFO] Monitor de disponibilidad activo. Verificando inicio de ShooterGameServer...")
 
         while self.status == "STARTING" and await asyncio.to_thread(self._is_ark_process_running, True):
-            await asyncio.sleep(3.0)
+            if first_iteration:
+                first_iteration = False
+            else:
+                await asyncio.sleep(3.0)
             if self.status != "STARTING":
                 return
 
@@ -375,6 +450,8 @@ class ProcessManager:
             is_ready = await self.is_server_ready()
 
             if is_ready:
+                self.started_at = (self._get_process_create_time() or now) if was_external else now
+                self._external_attach = False
                 self.status = "RUNNING"
                 await self.broadcast_log("========================================================================")
                 await self.broadcast_log("[ARK Server Manager] [OK] ¡SERVIDOR DE ARK 100% ONLINE Y DISPONIBLE!")
@@ -383,8 +460,9 @@ class ProcessManager:
                 await self.broadcast_log(f"[ARK Server Manager] Steam Query: {settings.query_port} (Activo) | RCON: {settings.rcon_port} (Activo) | Supervivientes: 0/{settings.max_players}")
                 await self.broadcast_log(f"[ARK Server Manager] Tiempo total de carga: {elapsed_sec // 60}m {elapsed_sec % 60}s.")
                 await self.broadcast_log("========================================================================")
-                from app.core.webhook_manager import webhook_manager
-                await webhook_manager.send_discord_embed("START")
+                if not was_external:
+                    from app.core.webhook_manager import webhook_manager
+                    await webhook_manager.send_discord_embed("START")
                 return
 
             if now - last_heartbeat >= 45:
@@ -392,6 +470,9 @@ class ProcessManager:
                 mins = elapsed_sec // 60
                 secs = elapsed_sec % 60
                 await self.broadcast_log(f"[ARK Server Manager] [EN PROCESO] Servidor iniciando... Cargando mundo y mods en RAM ({mins}m {secs}s transcurridos). Por favor espera...")
+
+        if self.status == "STARTING" and not await asyncio.to_thread(self._is_ark_process_running, True):
+            self._mark_offline()
 
     async def stop_server(self, grace_seconds: int = 10) -> bool:
         is_running = await asyncio.to_thread(self._is_ark_process_running, True)
@@ -401,6 +482,7 @@ class ProcessManager:
 
         self.status = "STOPPING"
         self._intentional_stop = True
+        self._cancel_readiness_task()
         self._cancel_log_file_task()
         await self.broadcast_log("[ARK Server Manager] Guardando mundo antes de apagar...")
 
@@ -415,11 +497,9 @@ class ProcessManager:
         if shutil.which("arkmanager"):
             try:
                 proc = await asyncio.create_subprocess_exec("arkmanager", "stop", "--saveworld", "@main")
-                await proc.wait()
-                self.status = "OFFLINE"
-                invalidate_ark_process_cache()
-                await self.broadcast_log("[ARK Server Manager] Servidor detenido exitosamente mediante arkmanager.")
-                return True
+                await asyncio.wait_for(proc.wait(), timeout=max(30, grace_seconds * 3))
+                if proc.returncode == 0:
+                    await self.broadcast_log("[ARK Server Manager] Servidor detenido exitosamente mediante arkmanager.")
             except Exception:
                 pass
 
@@ -432,6 +512,7 @@ class ProcessManager:
                     self.process.kill()
             except Exception as e:
                 await self.broadcast_log(f"[ARK Server Manager] Error finalizando proceso: {e}")
+        self.process = None
 
         def _terminate_residual():
             try:
@@ -445,8 +526,7 @@ class ProcessManager:
 
         await asyncio.to_thread(_terminate_residual)
 
-        self.status = "OFFLINE"
-        self.started_at = None
+        self._mark_offline()
         invalidate_ark_process_cache()
         await self.rcon.disconnect()
         await self.broadcast_log("[ARK Server Manager] Servidor de ARK detenido.")

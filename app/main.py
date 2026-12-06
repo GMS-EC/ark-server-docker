@@ -90,16 +90,21 @@ async def lifespan(app: FastAPI):
         sec_logger.warning("[SEGURIDAD] PANEL_PASSWORD usa el valor por defecto ('adminpassword'). Cámbielo en .env / docker-compose.yml.")
     if settings.admin_ark_password == "adminpass":
         sec_logger.warning("[SEGURIDAD] ADMIN_PASSWORD usa el valor por defecto ('adminpass'). Cámbielo en .env / docker-compose.yml.")
+    if await asyncio.to_thread(process_manager._is_ark_process_running, True):
+        proc_created = process_manager._get_process_create_time() or time.time()
+        if await process_manager.is_server_ready():
+            process_manager.status = "RUNNING"
+            process_manager.started_at = proc_created
+        else:
+            process_manager.status = "STARTING"
+            process_manager.boot_started_at = proc_created
+            process_manager.started_at = None
+            process_manager.ensure_readiness_watcher(external_attach=True)
+
+    process_manager._bg_monitoring_enabled = True
     metrics_manager.start()
     task_scheduler.start_loop()
     player_manager.start_monitor()
-
-    if await asyncio.to_thread(process_manager._is_ark_process_running):
-        if await process_manager.is_server_ready():
-            process_manager.status = "RUNNING"
-        else:
-            process_manager.status = "STARTING"
-            asyncio.create_task(process_manager._watch_server_readiness())
 
     autostart_cfg = settings.runtime_config.get(
         "autostart_server",
@@ -115,6 +120,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(_autostart())
 
     yield
+    process_manager._bg_monitoring_enabled = False
     player_manager.stop_monitor()
     task_scheduler.stop_loop()
     metrics_manager.stop()
@@ -166,7 +172,8 @@ async def health_check():
     return {
         "status": "ok",
         "server_status": process_manager.get_status(),
-        "installed": process_manager.is_installed()
+        "installed": process_manager.is_installed(),
+        "version": settings.app_version,
     }
 
 
@@ -466,6 +473,8 @@ async def api_server_restart():
 
 @app.post("/api/server/restart_safe", dependencies=[Depends(require_auth)])
 async def api_server_restart_safe(req: RestartCountdownRequest):
+    if process_manager.get_status() != "RUNNING":
+        return {"success": False, "message": "El servidor debe estar en línea para programar un reinicio con aviso."}
     activity_manager.log("Servidor", f"Reinicio seguro programado en {req.minutes} minutos...")
     asyncio.create_task(task_scheduler.trigger_safe_restart(req.minutes))
     return {"success": True, "message": f"Reinicio iniciado con cuenta regresiva de {req.minutes} min."}
@@ -544,8 +553,27 @@ async def api_download_logs():
 
 
 @app.get("/api/metrics", dependencies=[Depends(require_auth)])
-async def api_metrics():
+async def api_metrics(instance: str = "main"):
     curr = dict(await metrics_manager.get_current_metrics_async())
+    if instance and instance != "main":
+        inst = cluster_manager.get_instance(instance)
+        if inst:
+            curr["status"] = inst["status"]
+            curr["max_players"] = inst.get("max_players", settings.max_players)
+            curr["uptime_formatted"] = inst.get("uptime_formatted", "Inactivo")
+            if inst["status"] == "RUNNING":
+                try:
+                    players = await cluster_manager.get_rcon_client(instance).list_players()
+                    curr["players_online"] = len(players)
+                except Exception:
+                    curr["players_online"] = 0
+            else:
+                curr["players_online"] = 0
+            return {
+                "current": curr,
+                "history": metrics_manager.get_history(),
+                "disk_history": metrics_manager.get_disk_history(),
+            }
     try:
         players = await player_manager.get_online_players()
         curr["players_online"] = len(players)

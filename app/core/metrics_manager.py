@@ -45,21 +45,42 @@ def get_cgroup_memory_limit() -> Optional[int]:
     return None
 
 
-def get_cgroup_memory_usage() -> Optional[int]:
-    """Lee el consumo real de memoria del contenedor en cgroups."""
-    cgroup2_cur = Path("/sys/fs/cgroup/memory.current")
+def _read_cgroup_stat_field(stat_path: Path, key: str) -> int:
+    """Lee un campo entero específico de memory.stat en cgroups (0 si no existe)."""
+    if not stat_path.exists():
+        return 0
+    try:
+        for line in stat_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == key and parts[1].isdigit():
+                return int(parts[1])
+    except Exception:
+        pass
+    return 0
+
+
+def get_cgroup_memory_usage(
+    cgroup2_cur: Path = Path("/sys/fs/cgroup/memory.current"),
+    cgroup2_stat: Path = Path("/sys/fs/cgroup/memory.stat"),
+    cgroup1_usage: Path = Path("/sys/fs/cgroup/memory/memory.usage_in_bytes"),
+    cgroup1_stat: Path = Path("/sys/fs/cgroup/memory/memory.stat"),
+) -> Optional[int]:
+    """Lee el working-set de memoria del contenedor descontando caché de archivos reclamable."""
     if cgroup2_cur.exists():
         try:
             val = cgroup2_cur.read_text().strip()
             if val.isdigit():
-                return int(val)
+                raw = int(val)
+                inactive = _read_cgroup_stat_field(cgroup2_stat, "inactive_file")
+                return max(0, raw - inactive)
         except Exception:
             pass
 
-    cgroup1_usage = Path("/sys/fs/cgroup/memory/memory.usage_in_bytes")
     if cgroup1_usage.exists():
         try:
-            return int(cgroup1_usage.read_text().strip())
+            raw = int(cgroup1_usage.read_text().strip())
+            inactive = _read_cgroup_stat_field(cgroup1_stat, "total_inactive_file")
+            return max(0, raw - inactive)
         except Exception:
             pass
 
@@ -150,13 +171,14 @@ class MetricsManager:
 
         if cgroup_limit and cgroup_limit < vm.total:
             total_ram_bytes = cgroup_limit
-            used_ram_bytes = cgroup_usage if cgroup_usage else min(vm.used, cgroup_limit)
+            used_ram_bytes = cgroup_usage if cgroup_usage is not None else min(vm.used, cgroup_limit)
         else:
             total_ram_bytes = vm.total
             used_ram_bytes = vm.used
 
         ram_total_gb = round(total_ram_bytes / (1024**3), 2)
         ram_used_gb = round(used_ram_bytes / (1024**3), 2)
+        ram_free_gb = round(max(0, total_ram_bytes - used_ram_bytes) / (1024**3), 2)
         ram_pct = round((used_ram_bytes / total_ram_bytes) * 100, 1) if total_ram_bytes > 0 else 0.0
 
         # 2. Localizar procesos pertenecientes al servidor de ARK
@@ -164,7 +186,11 @@ class MetricsManager:
         status = process_manager.get_status()
 
         if status not in ("OFFLINE", "INSTALLING"):
-            if process_manager.process and process_manager.process.returncode is None:
+            ark_procs = find_ark_processes(ttl=1.5)
+            if ark_procs:
+                for proc in ark_procs:
+                    target_pids.add(proc.pid)
+            elif process_manager.process and process_manager.process.returncode is None:
                 runner_pid = process_manager.process.pid
                 target_pids.add(runner_pid)
                 try:
@@ -173,9 +199,6 @@ class MetricsManager:
                         target_pids.add(child.pid)
                 except Exception:
                     pass
-
-            for proc in find_ark_processes(ttl=1.5):
-                target_pids.add(proc.pid)
 
         ark_ram_bytes = 0
         ark_raw_cpu = 0.0
@@ -235,8 +258,26 @@ class MetricsManager:
 
         # 4. Uptime y cálculo de CPU de ARK
         uptime_seconds = 0
-        if process_manager.started_at and status == "RUNNING":
-            uptime_seconds = int(time.time() - process_manager.started_at)
+        if status == "RUNNING":
+            started_ts = process_manager.started_at or process_manager._get_process_create_time()
+            if started_ts:
+                uptime_seconds = max(1, int(time.time() - started_ts))
+                uptime_formatted = self._format_uptime(uptime_seconds)
+            else:
+                uptime_formatted = "En línea"
+        elif status == "STARTING":
+            boot_elapsed = (
+                max(1, int(time.time() - process_manager.boot_started_at))
+                if process_manager.boot_started_at
+                else 0
+            )
+            uptime_formatted = f"Cargando ({self._format_uptime(boot_elapsed)})" if boot_elapsed > 0 else "Cargando..."
+        elif status == "STOPPING":
+            uptime_formatted = "Deteniendo..."
+        elif status == "INSTALLING":
+            uptime_formatted = "Instalando..."
+        else:
+            uptime_formatted = "Inactivo"
 
         num_cores = psutil.cpu_count() or 1
         ark_cpu_pct = min(100.0, ark_raw_cpu / num_cores)
@@ -244,9 +285,19 @@ class MetricsManager:
         if status in ("OFFLINE", "INSTALLING"):
             cpu_display = 0.0
             ark_ram_bytes = 0
+            ark_ram_pct = 0.0
             self._proc_cache.clear()
         else:
             cpu_display = round(ark_cpu_pct, 1)
+            ark_ram_pct = round(min(100.0, (ark_ram_bytes / total_ram_bytes) * 100), 1) if total_ram_bytes > 0 else 0.0
+
+        effective_ram_pct = max(ram_pct, ark_ram_pct) if status not in ("OFFLINE", "INSTALLING") else ram_pct
+        if effective_ram_pct >= 90.0:
+            ram_alert_level = "critical"
+        elif effective_ram_pct >= 80.0:
+            ram_alert_level = "warning"
+        else:
+            ram_alert_level = "normal"
 
         return {
             "status": status,
@@ -257,15 +308,18 @@ class MetricsManager:
             "num_cores": num_cores,
             "ram_total_gb": ram_total_gb,
             "ram_used_gb": ram_used_gb,
+            "ram_free_gb": ram_free_gb,
             "ram_percent": ram_pct,
+            "ram_alert_level": ram_alert_level,
             "ark_ram_gb": round(ark_ram_bytes / (1024**3), 2),
+            "ark_ram_percent": ark_ram_pct,
             "disk_total_gb": disk_total_gb,
             "disk_used_gb": disk_used_gb,
             "disk_free_gb": disk_free_gb,
             "disk_percent": disk_pct,
             "disk_alert_level": disk_alert_level,
             "uptime_seconds": uptime_seconds,
-            "uptime_formatted": self._format_uptime(uptime_seconds)
+            "uptime_formatted": uptime_formatted
         }
 
     def _format_uptime(self, total_seconds: int) -> str:

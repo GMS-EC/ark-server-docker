@@ -17,6 +17,7 @@ def is_subpath(path: Path, parent: Path) -> bool:
 
 # Caché TTL en memoria para tamaños de directorios: { str(resolved_path): (size_bytes, timestamp) }
 _DIR_SIZE_CACHE: Dict[str, Tuple[int, float]] = {}
+_MAX_DIR_SIZE_CACHE = 128
 
 
 def atomic_write_text(file_path: Path, content: str, encoding: str = "utf-8") -> None:
@@ -72,6 +73,15 @@ def get_dir_size_cached(path: Path, ttl_seconds: float = 30.0) -> int:
         if now - ts < ttl_seconds:
             return size_val
     size_val = _compute_dir_size(Path(path))
+    if key not in _DIR_SIZE_CACHE and len(_DIR_SIZE_CACHE) >= _MAX_DIR_SIZE_CACHE:
+        stale = [k for k, (_, ts) in _DIR_SIZE_CACHE.items() if now - ts >= ttl_seconds]
+        for k in stale:
+            _DIR_SIZE_CACHE.pop(k, None)
+        overflow = len(_DIR_SIZE_CACHE) - _MAX_DIR_SIZE_CACHE + 1
+        if overflow > 0:
+            oldest = sorted(_DIR_SIZE_CACHE.items(), key=lambda kv: kv[1][1])[:overflow]
+            for k, _ in oldest:
+                _DIR_SIZE_CACHE.pop(k, None)
     _DIR_SIZE_CACHE[key] = (size_val, now)
     return size_val
 

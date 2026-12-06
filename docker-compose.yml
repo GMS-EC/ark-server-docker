@@ -8,8 +8,9 @@ services:
     restart: unless-stopped
     container_name: ark-server
     stop_grace_period: 30s
-    # Límite de memoria RAM del contenedor (ej: 8g, 12g, 16g).
-    mem_limit: 8g
+    # Límite de memoria RAM del contenedor: ARK consume ~6.2-7 GB al iniciar; se recomiendan
+    # 12g (o 16g+ con mods pesados/clúster; usar 8g solo en mapas pequeños sin mods).
+    mem_limit: 12g
     ports:
       - "8080:8080"                    # Panel Web ARK Server Manager (HTTP)
       - "7777-7800:7777-7800/udp"      # Puertos de Juego UDP (Principal + hasta 12 Mapas Clúster)
