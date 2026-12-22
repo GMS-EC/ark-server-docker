@@ -484,11 +484,11 @@ class ProcessManager:
                 rt.is_simulation = True
 
             start_env = os.environ.copy()
-            start_env["SESSION_NAME"] = settings.session_name
-            start_env["SERVER_PASSWORD"] = settings.server_password
-            start_env["ADMIN_PASSWORD"] = settings.admin_ark_password
-            start_env["MAX_PLAYERS"] = str(settings.max_players)
-            start_env["WORLD"] = settings.world
+            start_env["SESSION_NAME"] = rt.session_name or settings.session_name
+            start_env["SERVER_PASSWORD"] = rt.get_server_password() or settings.server_password
+            start_env["ADMIN_PASSWORD"] = rt.get_rcon_password() or settings.admin_ark_password
+            start_env["MAX_PLAYERS"] = str(rt.max_players or settings.max_players)
+            start_env["WORLD"] = rt.map_name or settings.world
             start_env["MOD_IDS"] = str(settings.runtime_config.get("mod_ids", os.getenv("MOD_IDS", "")))
             start_env["CLUSTER_ID"] = str(settings.runtime_config.get("cluster_id", os.getenv("CLUSTER_ID", "")))
             start_env["ADDITIONAL_ARGS"] = str(settings.runtime_config.get("additional_args", os.getenv("ADDITIONAL_ARGS", "")))
