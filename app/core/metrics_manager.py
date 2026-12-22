@@ -154,21 +154,42 @@ def get_cgroup_cpu_limit() -> Optional[float]:
     # 3. Fallback variable de entorno CPU_LIMIT
     return settings.cpu_limit
 
+def _read_cgroup_stat_field(stat_path: Path, keys: Tuple[str, ...]) -> int:
+    """Lee un campo numérico de `memory.stat` (cgroups v2/v1), retornando 0 si no existe."""
+    if not stat_path.exists():
+        return 0
+    try:
+        for line in stat_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] in keys and parts[1].isdigit():
+                return int(parts[1])
+    except Exception:
+        pass
+    return 0
+
+
 def get_cgroup_memory_usage() -> Optional[int]:
-    """Lee el consumo real de memoria del contenedor en cgroups."""
+    """Lee el consumo real de memoria working-set del contenedor (igual que `docker stats`: excluye `inactive_file`)."""
     cgroup2_cur = Path("/sys/fs/cgroup/memory.current")
     if cgroup2_cur.exists():
         try:
             val = cgroup2_cur.read_text().strip()
             if val.isdigit():
-                return int(val)
+                raw = int(val)
+                inactive_file = _read_cgroup_stat_field(Path("/sys/fs/cgroup/memory.stat"), ("inactive_file",))
+                return max(0, raw - inactive_file)
         except Exception:
             pass
 
     cgroup1_usage = Path("/sys/fs/cgroup/memory/memory.usage_in_bytes")
     if cgroup1_usage.exists():
         try:
-            return int(cgroup1_usage.read_text().strip())
+            raw = int(cgroup1_usage.read_text().strip())
+            inactive_file = _read_cgroup_stat_field(
+                Path("/sys/fs/cgroup/memory/memory.stat"),
+                ("total_inactive_file", "inactive_file"),
+            )
+            return max(0, raw - inactive_file)
         except Exception:
             pass
 

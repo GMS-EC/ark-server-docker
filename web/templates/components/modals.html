@@ -268,7 +268,7 @@
         </div>
 
         <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 12px;">
-          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_network">Red, Puertos y Túneles Playit.gg</div>
+          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_network">Red, Puertos y Acceso Público (IP / Playit.gg)</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
             <div>
               <label class="form-label" for="edit-inst-server-port" data-i18n="hub.edit_game_port" style="display: block; margin-bottom: 6px;">Puerto Juego (UDP)</label>
@@ -285,16 +285,41 @@
           </div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
             <div>
-              <label class="form-label" for="edit-inst-public-address" data-i18n="hub.edit_public_query_addr" style="display: block; margin-bottom: 6px;">Dominio Query — Steam (UDP)</label>
-              <input type="text" class="form-input" id="edit-inst-public-address" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" placeholder="ej: xxx.tun.ply.gg:44533">
-              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; line-height: 1.35;" data-i18n="hub.edit_public_query_hint">Túnel UDP al puerto <strong>Query</strong> (27015). Lo usa Steam y el botón Copiar (<code>steam://connect</code>).</div>
+              <label class="form-label" for="edit-inst-public-address" data-i18n="hub.edit_public_query_addr" style="display: block; margin-bottom: 6px;">Dominio / IP Query — Steam (opcional)</label>
+              <input type="text" class="form-input" id="edit-inst-public-address" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" placeholder="ej: mi-ip:27015 o arkq.dominio.com:44533">
+              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; line-height: 1.35;" data-i18n="hub.edit_public_query_hint">IP pública o túnel <strong>Query</strong> para compartir en Steam Favoritos (<code>steam://connect</code>). Déjalo vacío si usas tu IP directa por defecto.</div>
             </div>
             <div>
-              <label class="form-label" for="edit-inst-public-game-address" data-i18n="hub.edit_public_game_addr" style="display: block; margin-bottom: 6px;">Dominio Juego — ARK (UDP)</label>
-              <input type="text" class="form-input" id="edit-inst-public-game-address" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" placeholder="ej: xxx.tun.ply.gg:44565">
-              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; line-height: 1.35;" data-i18n="hub.edit_public_game_hint">Túnel UDP al puerto de <strong>Juego</strong> (7777). Tráfico directo de partida en Playit.gg.</div>
+              <label class="form-label" for="edit-inst-public-game-address" data-i18n="hub.edit_public_game_addr" style="display: block; margin-bottom: 6px;">Dominio Juego — Playit.gg (opcional)</label>
+              <input type="text" class="form-input" id="edit-inst-public-game-address" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" placeholder="ej: arkg.dominio.com:44565">
+              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; line-height: 1.35;" data-i18n="hub.edit_public_game_hint">Solo si usas túneles (ej. Playit.gg). Su puerto público debe coincidir con <strong>Puerto Juego (UDP)</strong>.</div>
             </div>
           </div>
+
+          <div id="edit-playit-port-check" style="display: none; padding: 9px 12px; border-radius: 6px; font-size: 0.76rem; line-height: 1.4; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;"></div>
+
+          <details style="border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-card); padding: 8px 12px;">
+            <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 600; color: var(--accent-info); user-select: none;">
+              Guía rápida: puertos para IP directa o túneles Playit.gg
+            </summary>
+            <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 0.75rem; color: var(--text-muted); line-height: 1.45;">
+              <div><strong style="color: var(--text-main);">Si expones tu IP directa:</strong> abre en tu router/firewall los puertos <strong>Juego</strong>, <strong>Juego+1</strong> y <strong>Query</strong> (UDP) y deja vacío <em>Dominio Juego</em>.</div>
+              <div><strong style="color: var(--text-main);">Si usas Playit.gg (4 pasos):</strong></div>
+              <ol style="margin: 0 0 2px 18px; padding: 0; display: flex; flex-direction: column; gap: 5px;">
+                <li>Crea <strong>2 túneles UDP</strong> en Playit: <strong>Juego</strong> (ej. <code>arkg.dominio.com:44565</code>) y <strong>Query</strong> (ej. <code>arkq.dominio.com:44533</code>).</li>
+                <li>Pon en <strong>Puerto Juego (UDP)</strong> el <strong>mismo puerto público</strong> que asignó Playit al túnel de juego y úsalo también como <em>Local Port</em> en Playit.</li>
+                <li>En Docker/CasaOS: si usas red <strong>host</strong> (Linux/CasaOS) no mapeas nada; si usas red <strong>bridge</strong>, expón los puertos de abajo.</li>
+                <li>Apunta el túnel <strong>Query</strong> al puerto Query del anfitrión y conecta desde Steam Favoritos usando el <strong>Dominio Query</strong>.</li>
+              </ol>
+              <div style="margin-top: 2px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-main); padding: 8px 10px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                  <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-dim);">Puertos Docker Compose / CasaOS (modo bridge):</span>
+                  <button type="button" class="btn btn-outline" id="btn-copy-playit-ports" style="padding: 2px 8px; font-size: 0.72rem;">Copiar</button>
+                </div>
+                <pre id="edit-playit-compose-snippet" style="margin: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-main); white-space: pre-wrap; user-select: all;"></pre>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 12px;">
