@@ -12,6 +12,7 @@
     activeInstanceId: "main",
     viewMode: "server",
     isSyncingMode: false,
+    searchQuery: "",
     pollTimer: null
   };
 
@@ -151,7 +152,7 @@
     if (summaryId) summaryId.textContent = state.clusterId;
 
     const summaryNodes = document.getElementById("cluster-summary-nodes");
-    if (summaryNodes) summaryNodes.textContent = tr("hub.nodes_val", { online: onlineNodes, total: instances.length }, onlineNodes + " / " + instances.length + " Online");
+    if (summaryNodes) summaryNodes.textContent = tr("hub.nodes_val_compact", { total: instances.length, online: onlineNodes }, instances.length + " (" + onlineNodes + " online)");
 
     const summaryPlayers = document.getElementById("cluster-summary-players");
     if (summaryPlayers) summaryPlayers.textContent = tr("hub.players_val", { count: totalPlayers }, totalPlayers + " online");
@@ -173,6 +174,49 @@
       state.lastUpdatedTime = timeStr;
       updatedEl.textContent = tr("hub.updated_at", { time: timeStr }, "Actualizado: " + timeStr);
     }
+    refreshHubGlobalMetrics();
+  }
+
+  function fmtNetRate(bps) {
+    const v = Number(bps) || 0;
+    if (v >= 1024 * 1024) return (v / (1024 * 1024)).toFixed(1) + " MB/s";
+    if (v >= 1024) return (v / 1024).toFixed(1) + " KB/s";
+    return v.toFixed(0) + " B/s";
+  }
+
+  async function refreshHubGlobalMetrics() {
+    if (typeof window.fetch !== "function") return;
+    try {
+      const res = await window.fetch("/api/metrics/global", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const cur = data.current || {};
+      const net = data.network || {};
+      const ramEl = document.getElementById("hub-kpi-ram");
+      if (ramEl) {
+        const ramUsed = Number(cur.app_ram_gb !== undefined ? cur.app_ram_gb : cur.ark_ram_gb) || 0;
+        const ramTotal = Number(cur.ram_total_gb) || 0;
+        ramEl.textContent = ramUsed.toFixed(2) + " / " + ramTotal + " GB";
+      }
+      const cpuEl = document.getElementById("hub-kpi-cpu");
+      if (cpuEl) {
+        const cpuPct = Number(cur.app_cpu_percent !== undefined ? cur.app_cpu_percent : cur.cpu_percent) || 0;
+        const cores = cur.cpu_limit_cores || cur.num_cores || "-";
+        cpuEl.textContent = cores + " vCPU (" + cpuPct.toFixed(1) + "%)";
+      }
+      const diskEl = document.getElementById("hub-kpi-disk");
+      if (diskEl) {
+        const diskUsed = Number(cur.app_disk_used_gb) || 0;
+        const diskQuota = Number(cur.disk_quota_gb) || 0;
+        diskEl.textContent = diskQuota > 0
+          ? diskUsed.toFixed(2) + " / " + diskQuota.toFixed(1) + " GB"
+          : diskUsed.toFixed(2) + " GB";
+      }
+      const netEl = document.getElementById("hub-kpi-net");
+      if (netEl) {
+        netEl.textContent = "↓ " + fmtNetRate(net.rx_bps) + " · ↑ " + fmtNetRate(net.tx_bps);
+      }
+    } catch (_) {}
   }
 
   function renderHubCards() {
@@ -187,8 +231,24 @@
       return;
     }
 
+    const q = (state.searchQuery || "").trim().toLowerCase();
+    const visibleInstances = q
+      ? state.instances.filter(function (inst) {
+          const hay = [inst.name, inst.map, inst.world, inst.id, inst.public_address].join(" ").toLowerCase();
+          return hay.indexOf(q) !== -1;
+        })
+      : state.instances;
+
+    if (!visibleInstances.length) {
+      grid.innerHTML =
+        '<div style="text-align: center; padding: 32px; color: var(--text-dim); grid-column: 1 / -1;">' +
+        esc(tr("hub.empty_search", null, "No se encontraron servidores con ese filtro.")) +
+        "</div>";
+      return;
+    }
+
     const host = getHost();
-    grid.innerHTML = state.instances.map(function (inst) {
+    grid.innerHTML = visibleInstances.map(function (inst) {
       const status = normalizeStatus(inst.status);
       const isRunning = status === "RUNNING";
       const isActive = inst.id === state.activeInstanceId;
@@ -211,10 +271,13 @@
       const powerButtons = isRunning
         ? '<button type="button" class="btn btn-outline" data-hub-action="stop" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem; color: var(--status-offline); border-color: rgba(248, 81, 73, 0.4);">' + esc(tr("btn.stop", null, "Detener")) + "</button>" +
           '<button type="button" class="btn btn-secondary" data-hub-action="restart" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem;">' + esc(tr("btn.restart", null, "Reiniciar")) + "</button>"
-        : '<button type="button" class="btn btn-primary" data-hub-action="start" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.start", null, "Iniciar")) + "</button>";
+        : '<button type="button" class="btn btn-secondary" data-hub-action="start" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.start", null, "Iniciar")) + "</button>";
+
+      const editButton =
+        '<button type="button" class="btn btn-secondary" data-hub-action="edit" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.edit", null, "Editar")) + "</button>";
 
       const deleteButton =
-        '<button type="button" class="action-icon-btn" data-hub-action="delete" data-instance-id="' + safeId + '" data-instance-name="' + safeName + '" title="' + esc(tr("hub.delete_node_title", null, "Eliminar nodo del clúster")) + '" aria-label="' + esc(tr("hub.delete_node_aria", { name: displayName }, "Eliminar " + displayName)) + '">✕</button>';
+        '<button type="button" class="btn btn-danger" data-hub-action="delete" data-instance-id="' + safeId + '" data-instance-name="' + safeName + '" style="padding: 6px 12px; font-size: 0.78rem;" title="' + esc(tr("hub.delete_node_title", null, "Eliminar nodo del clúster")) + '">' + esc(tr("btn.delete", null, "Eliminar")) + "</button>";
 
       return (
         '<article class="hub-server-card" data-instance-card="' + safeId + '" style="' + activeBorder + '">' +
@@ -228,7 +291,7 @@
             "</div>" +
             '<div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">' +
               primaryBadge +
-              deleteButton +
+              '<span class="badge" style="font-size: 0.68rem; text-transform: uppercase;">' + esc(statusLabel(status)) + "</span>" +
             "</div>" +
           "</div>" +
 
@@ -252,9 +315,11 @@
             "</div>" +
           "</div>" +
 
-          '<div class="hub-card-actions">' +
+          '<div class="hub-card-actions" style="flex-wrap: wrap; gap: 6px;">' +
+            '<button type="button" class="btn btn-primary" data-hub-action="open" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("hub.open_panel", null, "Abrir Panel →")) + "</button>" +
             powerButtons +
-            '<button type="button" class="btn btn-secondary" data-hub-action="open" data-instance-id="' + safeId + '" style="margin-left: auto; padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("hub.open_panel", null, "Abrir Panel →")) + "</button>" +
+            editButton +
+            deleteButton +
           "</div>" +
         "</article>"
       );
@@ -454,12 +519,86 @@
         enterServerView(instId);
       } else if (action === "start" || action === "stop" || action === "restart") {
         runInstanceAction(instId, action);
+      } else if (action === "edit") {
+        openEditModal(instId);
       } else if (action === "delete") {
         deleteInstanceFromHub(instId, btn.getAttribute("data-instance-name"));
       } else if (action === "copy") {
         copySteamConnectLink(btn.getAttribute("data-query-port"), btn.getAttribute("data-public-address"));
       }
     });
+  }
+
+  function openEditModal(instanceId) {
+    const inst = findInstance(instanceId);
+    const modal = document.getElementById("modal-edit-instance");
+    if (!inst || !modal) return;
+    document.getElementById("edit-inst-id").value = inst.id;
+    document.getElementById("edit-inst-name").value = inst.name || "";
+    document.getElementById("edit-inst-session-name").value = inst.session_name || "";
+    document.getElementById("edit-inst-server-port").value = inst.server_port || inst.game_port || 7777;
+    document.getElementById("edit-inst-query-port").value = inst.query_port || 27015;
+    document.getElementById("edit-inst-rcon-port").value = inst.rcon_port || 27020;
+    document.getElementById("edit-inst-public-address").value = inst.public_address || "";
+    document.getElementById("edit-inst-max-players").value = inst.max_players || 20;
+    document.getElementById("edit-inst-server-pwd").value = "";
+    document.getElementById("edit-inst-rcon-pwd").value = "";
+    modal.style.display = "flex";
+  }
+
+  function closeEditModal() {
+    const modal = document.getElementById("modal-edit-instance");
+    if (modal) modal.style.display = "none";
+  }
+
+  async function submitEditForm(ev) {
+    ev.preventDefault();
+    const id = (document.getElementById("edit-inst-id").value || "").trim();
+    if (!id) return;
+    const orig = findInstance(id) || {};
+    const payload = {
+      name: (document.getElementById("edit-inst-name").value || "").trim(),
+      session_name: (document.getElementById("edit-inst-session-name").value || "").trim(),
+      public_address: (document.getElementById("edit-inst-public-address").value || "").trim(),
+      max_players: Number(document.getElementById("edit-inst-max-players").value)
+    };
+    const nextGamePort = Number(document.getElementById("edit-inst-server-port").value);
+    const nextQueryPort = Number(document.getElementById("edit-inst-query-port").value);
+    const nextRconPort = Number(document.getElementById("edit-inst-rcon-port").value);
+    const origGamePort = Number(orig.server_port || orig.game_port || 7777);
+    const origQueryPort = Number(orig.query_port || 27015);
+    const origRconPort = Number(orig.rcon_port || 27020);
+    if (nextGamePort !== origGamePort) payload.server_port = nextGamePort;
+    if (nextQueryPort !== origQueryPort) payload.query_port = nextQueryPort;
+    if (nextRconPort !== origRconPort) payload.rcon_port = nextRconPort;
+
+    const srvPwd = document.getElementById("edit-inst-server-pwd").value;
+    const rconPwd = document.getElementById("edit-inst-rcon-pwd").value;
+    if (srvPwd) payload.server_password = srvPwd;
+    if (rconPwd) payload.rcon_password = rconPwd;
+
+    const btn = document.getElementById("btn-edit-inst-save");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await window.fetch("/api/cluster/instances/" + encodeURIComponent(id), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || data.success === false) {
+        notify(data.detail || data.error || "No se pudo guardar la instancia.", "error");
+        return;
+      }
+      notify(tr("hub.edit_saved", null, "Instancia actualizada correctamente."), "success");
+      closeEditModal();
+      await loadHubCards(true);
+    } catch (_) {
+      notify("Error de red al guardar la instancia.", "error");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function hydrateInitialState() {
@@ -483,6 +622,12 @@
   function initHub() {
     hydrateInitialState();
     bindGridEvents();
+
+    const editForm = document.getElementById("form-edit-instance");
+    if (editForm && editForm.dataset.hubBound !== "1") {
+      editForm.dataset.hubBound = "1";
+      editForm.addEventListener("submit", submitEditForm);
+    }
 
     const backBtn = document.getElementById("btn-back-to-hub");
     if (backBtn && backBtn.dataset.hubBound !== "1") {
@@ -535,6 +680,12 @@
     stopInstance: function (id) { return runInstanceAction(id, "stop"); },
     restartInstance: function (id) { return runInstanceAction(id, "restart"); },
     deleteInstance: deleteInstanceFromHub,
+    openEditModal: openEditModal,
+    closeEditModal: closeEditModal,
+    setSearchQuery: function (q) {
+      state.searchQuery = String(q || "");
+      renderHubCards();
+    },
     getActiveInstanceId: function () { return state.activeInstanceId; },
     getInstances: function () { return state.instances.slice(); },
     setInstancesForTest: function (list) { state.instances = Array.isArray(list) ? list : []; },

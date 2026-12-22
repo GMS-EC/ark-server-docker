@@ -243,6 +243,79 @@
     </div>
   </div>
 
+  <!-- Modal Global para Editar Instancia ARK (estilo Dockraft) -->
+  <div class="modal-backdrop modal-dialog-backdrop" id="modal-edit-instance" style="display: none; z-index: 2240;" role="dialog" aria-modal="true" aria-labelledby="modal-edit-instance-title">
+    <div class="modal-box modal-dialog-box modal-card" style="max-width: 680px; width: calc(100% - 24px);">
+      <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
+        <h3 id="modal-edit-instance-title" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-main);" data-i18n="hub.edit_title">Editar Instancia</h3>
+        <button type="button" class="action-icon-btn" onclick="window.ArkHub && window.ArkHub.closeEditModal()" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="form-edit-instance" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 160px); overflow-y: auto;">
+        <input type="hidden" id="edit-inst-id">
+
+        <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_identity">Identidad del Servidor</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+            <div>
+              <label class="form-label" for="edit-inst-name" data-i18n="hub.edit_name">Nombre del Servidor</label>
+              <input type="text" class="form-input" id="edit-inst-name" required>
+            </div>
+            <div>
+              <label class="form-label" for="edit-inst-session-name" data-i18n="hub.edit_session_name">Nombre de Sesión (ARK)</label>
+              <input type="text" class="form-input" id="edit-inst-session-name" placeholder="ARK Cluster Server">
+            </div>
+          </div>
+        </div>
+
+        <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_network">Red, Puertos y Dirección de Conexión</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+            <div>
+              <label class="form-label" for="edit-inst-server-port" data-i18n="hub.edit_game_port">Puerto Juego (UDP)</label>
+              <input type="number" class="form-input" id="edit-inst-server-port" min="1" max="65535" required>
+            </div>
+            <div>
+              <label class="form-label" for="edit-inst-query-port" data-i18n="hub.edit_query_port">Puerto Query (UDP)</label>
+              <input type="number" class="form-input" id="edit-inst-query-port" min="1" max="65535" required>
+            </div>
+            <div>
+              <label class="form-label" for="edit-inst-rcon-port" data-i18n="hub.edit_rcon_port">Puerto RCON (TCP)</label>
+              <input type="number" class="form-input" id="edit-inst-rcon-port" min="1" max="65535" required>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" for="edit-inst-public-address" data-i18n="hub.edit_public_addr">IP / Dominio de Conexión (Playit.gg / Dominio)</label>
+            <input type="text" class="form-input" id="edit-inst-public-address" placeholder="ark.midominio.com:27015">
+            <div style="font-size: 0.74rem; color: var(--text-dim); margin-top: 4px;" data-i18n="hub.edit_public_addr_hint">Opcional. Déjalo vacío para usar automáticamente la IP/host del navegador y el puerto Query.</div>
+          </div>
+        </div>
+
+        <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_ark">Capacidad y Seguridad (ARK)</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
+            <div>
+              <label class="form-label" for="edit-inst-max-players" data-i18n="hub.edit_max_players">Jugadores Máx.</label>
+              <input type="number" class="form-input" id="edit-inst-max-players" min="1" max="500" required>
+            </div>
+            <div>
+              <label class="form-label" for="edit-inst-server-pwd" data-i18n="hub.edit_server_pwd">Contraseña del Servidor</label>
+              <input type="password" class="form-input" id="edit-inst-server-pwd" placeholder="Dejar vacío para mantener" autocomplete="new-password">
+            </div>
+            <div>
+              <label class="form-label" for="edit-inst-rcon-pwd" data-i18n="hub.edit_rcon_pwd">Contraseña RCON</label>
+              <input type="password" class="form-input" id="edit-inst-rcon-pwd" placeholder="Dejar vacío para mantener" autocomplete="new-password">
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end; padding-top: 4px;">
+          <button type="submit" class="btn btn-primary" id="btn-edit-inst-save" data-i18n="btn.save">Guardar</button>
+          <button type="button" class="btn btn-outline" onclick="window.ArkHub && window.ArkHub.closeEditModal()" data-i18n="btn.cancel">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal Global para Crear Nuevo Mapa en el Clúster (accesible desde cualquier pestaña) -->
   <div class="modal-backdrop modal-dialog-backdrop" id="modal-add-instance" style="display: none; z-index: 2230;" role="dialog" aria-modal="true">
     <div class="modal-box modal-dialog-box modal-card" style="max-width: 520px; width: calc(100% - 24px);">
