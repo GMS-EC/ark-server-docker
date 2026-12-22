@@ -536,6 +536,67 @@
     });
   }
 
+  function updatePlayitPortCheck() {
+    const box = document.getElementById("edit-playit-port-check");
+    const gamePortEl = document.getElementById("edit-inst-server-port");
+    const queryPortEl = document.getElementById("edit-inst-query-port");
+    const rconPortEl = document.getElementById("edit-inst-rcon-port");
+    const gameAddrEl = document.getElementById("edit-inst-public-game-address");
+    const snippetEl = document.getElementById("edit-playit-compose-snippet");
+
+    const currentPort = Number((gamePortEl && gamePortEl.value) || 7777);
+    const currentQuery = Number((queryPortEl && queryPortEl.value) || 27015);
+    const currentRcon = Number((rconPortEl && rconPortEl.value) || 27020);
+    if (snippetEl && currentPort > 0 && currentPort < 65535) {
+      snippetEl.textContent =
+        `- "${currentPort}:${currentPort}/udp"     # Juego ARK\n` +
+        `- "${currentPort + 1}:${currentPort + 1}/udp"     # Raw UDP (Juego+1)\n` +
+        `- "${currentQuery}:${currentQuery}/udp"     # Query Steam\n` +
+        `- "${currentRcon}:${currentRcon}/tcp"     # RCON (opcional)`;
+    }
+
+    if (!box || !gamePortEl || !gameAddrEl) return;
+
+    const rawAddr = (gameAddrEl.value || "").trim();
+    const m = rawAddr.match(/:(\d{2,5})$/);
+    if (!m) {
+      box.style.display = "none";
+      box.innerHTML = "";
+      return;
+    }
+    const tunnelPort = Number(m[1]);
+    if (!tunnelPort || tunnelPort < 1 || tunnelPort > 65535) {
+      box.style.display = "none";
+      return;
+    }
+
+    box.style.display = "flex";
+    if (currentPort === tunnelPort) {
+      box.style.background = "rgba(60, 163, 116, 0.12)";
+      box.style.border = "1px solid rgba(60, 163, 116, 0.35)";
+      box.style.color = "#52c791";
+      box.innerHTML =
+        '<span>✓ Puerto Juego (<strong>' + tunnelPort + '</strong>) coincide con tu túnel Playit. En modo bridge expón <code>' +
+        tunnelPort + '</code> y <code>' + (tunnelPort + 1) + '</code> (UDP).</span>';
+    } else {
+      box.style.background = "rgba(210, 153, 34, 0.12)";
+      box.style.border = "1px solid rgba(210, 153, 34, 0.4)";
+      box.style.color = "#e3b341";
+      box.innerHTML =
+        '<span>⚠ Tu túnel de juego usa el puerto <strong>' + tunnelPort + '</strong>, pero Puerto Juego está en <strong>' +
+        (currentPort || "-") + '</strong>. En ARK deben coincidir para entrar desde Steam.</span>' +
+        '<button type="button" class="btn btn-outline" id="btn-sync-playit-port" style="padding: 3px 10px; font-size: 0.74rem; color: #e3b341; border-color: rgba(210, 153, 34, 0.5);">Usar puerto ' +
+        tunnelPort + '</button>';
+      const syncBtn = document.getElementById("btn-sync-playit-port");
+      if (syncBtn) {
+        syncBtn.addEventListener("click", function () {
+          gamePortEl.value = String(tunnelPort);
+          updatePlayitPortCheck();
+        });
+      }
+    }
+  }
+
   function openEditModal(instanceId) {
     const inst = findInstance(instanceId);
     const modal = document.getElementById("modal-edit-instance");
@@ -552,6 +613,7 @@
     document.getElementById("edit-inst-max-players").value = inst.max_players || 20;
     document.getElementById("edit-inst-server-pwd").value = "";
     document.getElementById("edit-inst-rcon-pwd").value = "";
+    updatePlayitPortCheck();
     modal.style.display = "flex";
   }
 
@@ -654,6 +716,28 @@
     if (editForm && editForm.dataset.hubBound !== "1") {
       editForm.dataset.hubBound = "1";
       editForm.addEventListener("submit", submitEditForm);
+      const gp = document.getElementById("edit-inst-server-port");
+      const qp = document.getElementById("edit-inst-query-port");
+      const rp = document.getElementById("edit-inst-rcon-port");
+      const ga = document.getElementById("edit-inst-public-game-address");
+      if (gp) gp.addEventListener("input", updatePlayitPortCheck);
+      if (qp) qp.addEventListener("input", updatePlayitPortCheck);
+      if (rp) rp.addEventListener("input", updatePlayitPortCheck);
+      if (ga) ga.addEventListener("input", updatePlayitPortCheck);
+      const copyPortsBtn = document.getElementById("btn-copy-playit-ports");
+      if (copyPortsBtn && copyPortsBtn.dataset.hubBound !== "1") {
+        copyPortsBtn.dataset.hubBound = "1";
+        copyPortsBtn.addEventListener("click", function () {
+          const snippetEl = document.getElementById("edit-playit-compose-snippet");
+          const txt = snippetEl ? snippetEl.textContent : "";
+          if (!txt) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () {
+              toast("Puertos copiados al portapapeles.", "success");
+            }).catch(function () {});
+          }
+        });
+      }
     }
 
     const backBtn = document.getElementById("btn-back-to-hub");

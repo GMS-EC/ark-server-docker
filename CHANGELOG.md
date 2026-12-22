@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **MFA (2FA TOTP), Recovery Codes, Passkeys (WebAuthn) & Active Sessions**: Added `app/core/mfa.py` and `app/routers/account.py` supporting RFC 6238 TOTP with anti-replay (`totp_last_step`), offline SVG QR codes, HMAC-hashed one-time recovery codes, WebAuthn/Passkey registration and login, active session tracking/revocation (`user_sessions`, `user_passkeys`), and a **"Clear closed"** action (`POST /api/auth/sessions/clear-revoked`) with bounded scroll in the account modal.
 - **Admin Notifications & Email Delivery**: Added `app/core/admin_notifications.py`, `app/core/mailer.py`, `app/routers/notifications.py`, `web/templates/tabs/notifications.html`, and `web/static/js/notifications.js`.
 - **Live System Monitor Tab & Cluster Guide**: Added `web/templates/tabs/monitor.html`, `web/static/js/monitor.js`, and `Documents/cluster-guide.md`.
+- **Hub Quick KPIs, Unified Instance Actions & Guided Playit.gg Setup**: Added global CPU/RAM/disk/server KPI cards, live search, SQLite DB backup download, per-card start/stop/restart/edit/delete controls, dual Query/Game public domain fields, live Playit.gg port mismatch check with 1-click sync, and an auto-generated Docker/CasaOS port snippet inside the **Edit Instance** modal.
+- **Automated GitHub Releases**: Updated `.github/workflows/docker-publish.yml` to automatically read the latest version from `CHANGELOG.md`, create/push the corresponding `vX.Y.Z` git tag, and publish the GitHub Release on pushes to `main`.
 
 ### Changed
 - **Service Worker Cache**: Updated `sw.js` (`ark-manager-cache-v2.3.1`) to cache all modular frontend assets and the new SVG logo.
@@ -49,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Password Minimum Length Alignment**: Aligned frontend password validation (`minlength="8"`) in `users.html` and `users.js` with the backend RBAC minimum (`8` characters).
 - **Global Monitor Empty-State Bug & Error Separation**: Renamed shadowed `tr` variable in `renderServersTable()` (`monitor.js`) that caused `TypeError: tr is not a function` when no servers existed, and separated `fetch()` network errors from JSON/render errors with `console.error` diagnostics.
 - **RBAC Auth-Bypass Consistency**: Aligned `rbac_manager.resolve_request_actor()` with `is_auth_bypassed()` so empty-password fallback strictly requires `ALLOW_EMPTY_PASSWORD=true`.
+- **Emergency Owner Env Sync**: Synchronizing `PANEL_USER` / `PANEL_PASSWORD` changes from Docker environment variables now safely updates the owner account via `rbac_last_env_owner_sig` in `kv_meta` without overwriting panel-managed rotations on normal restarts.
+- **Live Telemetry Quotas, Power Button Locks & Dismissible Anti-OOM Alert**: Server resource cards now respect `CPU_LIMIT`, `MEM_LIMIT`, and `DISK_QUOTA_GB`, poll live in both Hub and Server views (stopping cleanly on `401`), lock console Start/Stop/Restart buttons by server state, exclude reclaimable cgroup `inactive_file` cache (matching `docker stats`) to prevent false-positive OOM alerts, and render a styled, dismissible anti-OOM banner.
+- **Steam Readiness & Main Instance RCON Sync**: `is_server_ready()` now strictly requires a valid Steam `A2S_INFO` (`0x49`) response while treating RCON connection as best-effort, and `main` instance startup uses runtime instance credentials/settings consistently.
+- **Mobile Responsiveness & Navigation**: Audited and fixed mobile grid layouts across tabs/modals, moved **Users** under Hub navigation, removed redundant Cluster tab inside Server view, and fixed the Hub return button.
 
 ## [2.2.0] - 2026-12-05
 

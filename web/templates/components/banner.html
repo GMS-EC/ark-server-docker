@@ -77,18 +77,28 @@
 </div>
 
 <!-- Alerta Anti-OOM (actualizada por metrics.js) -->
-<div id="ram-alert-banner" class="ram-alert-banner hidden" role="alert" aria-hidden="true" data-level="none" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;border:1px solid rgba(217,155,56,0.45);background:rgba(217,155,56,0.12);color:var(--text-main);font-size:0.82rem;">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-    <span id="ram-alert-text" style="font-weight:600;"></span>
-    <span style="display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:0.78rem;white-space:nowrap;">
-      <strong id="ram-alert-pct"></strong>
-      <span id="ram-alert-usage" style="color:var(--text-muted);"></span>
-    </span>
+<div id="ram-alert-banner" class="ram-alert-banner hidden" role="alert" aria-hidden="true" data-level="none" style="display:none;">
+  <div class="ram-alert-inner">
+    <div class="ram-alert-main">
+      <svg class="ram-alert-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span id="ram-alert-text" class="ram-alert-text"></span>
+    </div>
+    <div class="ram-alert-meta">
+      <span class="ram-alert-stats">
+        <strong id="ram-alert-pct"></strong>
+        <span id="ram-alert-usage"></span>
+      </span>
+      <button type="button" id="ram-alert-close" class="ram-alert-close" title="Cerrar alerta" aria-label="Cerrar alerta">&times;</button>
+    </div>
   </div>
 </div>
 
 <!-- Alertas Persistentes por Instancia (Crash-Loop / instance_alerts) -->
-<div id="instance-alerts-banner" class="instance-alerts-banner hidden" role="region" aria-live="polite" aria-label="Alertas persistentes de la instancia" data-i18n-aria-label="banner.alerts_aria" style="display:none;margin-bottom:12px;"></div>
+<div id="instance-alerts-banner" class="instance-alerts-banner hidden" role="region" aria-live="polite" aria-label="Alertas persistentes de la instancia" data-i18n-aria-label="banner.alerts_aria" style="display:none;"></div>
 <script>
 (function (global) {
   "use strict";

@@ -12,11 +12,15 @@ services:
     # Detectados automáticamente por el panel vía Cgroups v1/v2 o variables de entorno.
     cpus: ${CPU_LIMIT:-4.0}
     mem_limit: ${MEM_LIMIT:-8g}
+    # Modo bridge por defecto (compatible con IP directa, Windows/macOS y reverse proxies).
+    # En Linux / CasaOS (especialmente con Playit.gg o varios mapas en clúster), puedes
+    # descomentar `network_mode: host`, comentar `ports:` y ajustar `PANEL_PORT` en `environment:`.
+    # network_mode: host
     ports:
-      - "8080:8080"                    # Panel Web ARK Server Manager (HTTP)
-      - "7777-7800:7777-7800/udp"      # Puertos de Juego UDP (Principal + hasta 12 Mapas Clúster)
-      - "27015-27035:27015-27035/udp"  # Puertos Query Steam UDP (Buscador de Servidores)
-      - "27020-27035:27020-27035/tcp"  # Puertos RCON TCP (Consola Remota y Administración)
+      - "${PANEL_PORT:-8080}:${PANEL_PORT:-8080}"  # Panel Web ARK Server Manager (HTTP)
+      - "7777-7800:7777-7800/udp"                  # Puertos de Juego UDP (Principal + Clúster)
+      - "27015-27035:27015-27035/udp"              # Puertos Query Steam UDP (Buscador de Servidores)
+      - "27020-27035:27020-27035/tcp"              # Puertos RCON TCP (Consola Remota y Administración)
     environment:
       # --- Zona Horaria del Contenedor ---
       - TZ=${TZ:-America/Guayaquil}
@@ -24,6 +28,7 @@ services:
       - PGID=${PGID:-1000}
 
       # --- Acceso al Panel Web ---
+      - PANEL_PORT=${PANEL_PORT:-8080}
       - PANEL_USER=${PANEL_USER:-admin}
       - PANEL_PASSWORD=${PANEL_PASSWORD:-adminpassword}
       - SECRET_KEY=${SECRET_KEY:-}

@@ -5,6 +5,8 @@
     let metricsChart = null;
     let metricsPollTimer = null;
     let visibilityListenerBound = false;
+    let ramAlertCloseBound = false;
+    let dismissedRamAlertLevel = null;
     let lastMetricsData = null;
 
     const RAM_ALERT_THRESHOLD_PERCENT = 85;
@@ -116,7 +118,32 @@
 
         const isActive = level !== "none";
 
-        if (isActive) {
+        if (!isActive) {
+            dismissedRamAlertLevel = null;
+        }
+
+        const isDismissed = isActive && (
+            dismissedRamAlertLevel === level ||
+            (dismissedRamAlertLevel === "critical" && level === "warning")
+        );
+
+        const closeBtn = getEl("ram-alert-close");
+        if (closeBtn && !ramAlertCloseBound && typeof closeBtn.addEventListener === "function") {
+            ramAlertCloseBound = true;
+            closeBtn.addEventListener("click", () => {
+                dismissedRamAlertLevel = banner.dataset ? (banner.dataset.level || "warning") : "warning";
+                banner.style.display = "none";
+                if (banner.classList) {
+                    banner.classList.remove("active");
+                    banner.classList.add("hidden");
+                }
+                if (banner.setAttribute) {
+                    banner.setAttribute("aria-hidden", "true");
+                }
+            });
+        }
+
+        if (isActive && !isDismissed) {
             banner.style.display = "";
             if (banner.classList) {
                 banner.classList.remove("hidden", "warning", "critical");
