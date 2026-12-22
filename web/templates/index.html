@@ -125,13 +125,24 @@
           const next = mode === 'hub' ? 'hub' : 'server';
           shell.setAttribute('data-view-mode', next);
           if (next === 'hub') {
-            const clusterBtn = document.getElementById('tab-btn-cluster');
-            if (clusterBtn) clusterBtn.click();
+            if (typeof window.switchTab === 'function') {
+              window.switchTab('cluster');
+            } else {
+              document.querySelectorAll('.nav-btn, .nav-item, .tab-pane').forEach(el => el.classList.remove('active'));
+              const hubServersBtn = document.getElementById('hub-nav-servers');
+              const clusterPane = document.getElementById('tab-cluster');
+              if (hubServersBtn) hubServersBtn.classList.add('active');
+              if (clusterPane) clusterPane.classList.add('active');
+            }
           } else {
             const activeTab = document.querySelector('.tab-pane.active');
-            if (activeTab && activeTab.id === 'tab-cluster') {
-              const consoleBtn = document.getElementById('tab-btn-console');
-              if (consoleBtn) consoleBtn.click();
+            if (!activeTab || ['tab-cluster', 'tab-monitor', 'tab-notifications', 'tab-users'].includes(activeTab.id)) {
+              if (typeof window.switchTab === 'function') {
+                window.switchTab('console');
+              } else {
+                const consoleBtn = document.getElementById('tab-btn-console');
+                if (consoleBtn) consoleBtn.click();
+              }
             }
           }
           window.dispatchEvent(new CustomEvent('ark:view-mode-change', { detail: { mode: next } }));
