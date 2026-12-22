@@ -288,7 +288,10 @@
     async function fetchMetricsOnce() {
         try {
             if (typeof global.fetch !== "function") return null;
-            const res = await global.fetch("/api/metrics");
+            const res = await global.fetch("/api/metrics", {
+                cache: "no-store",
+                credentials: "same-origin"
+            });
             if (!res || typeof res.json !== "function") return null;
             const data = await res.json();
             applyMetrics(data);

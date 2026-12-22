@@ -455,6 +455,31 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Iniciar/detener el polling de métricas de servidor al entrar o salir desde el Hub
+    window.addEventListener("ark:view-mode-change", (ev) => {
+        const nextMode = ev && ev.detail ? ev.detail.mode : "";
+        if (nextMode === "server") {
+            if (!window.__arkConsoleInitialized) {
+                window.__arkConsoleInitialized = true;
+                if (window.ArkConsole && typeof window.ArkConsole.init === "function") {
+                    window.ArkConsole.init();
+                } else if (typeof initWebSocket === "function") {
+                    initWebSocket();
+                    if (typeof initConsoleHistory === "function") initConsoleHistory();
+                }
+            }
+            if (window.ArkMetrics && typeof window.ArkMetrics.initPolling === "function") {
+                window.ArkMetrics.initPolling();
+            } else if (typeof initMetricsPolling === "function") {
+                initMetricsPolling();
+            }
+        } else if (nextMode === "hub") {
+            if (window.ArkMetrics && typeof window.ArkMetrics.stopPolling === "function") {
+                window.ArkMetrics.stopPolling();
+            }
+        }
+    });
+
     // Única llamada inicial a /api/cluster/instances (delegada a ArkHub si está disponible)
     loadClusterInstances();
 

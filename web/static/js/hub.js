@@ -251,6 +251,7 @@
     grid.innerHTML = visibleInstances.map(function (inst) {
       const status = normalizeStatus(inst.status);
       const isRunning = status === "RUNNING";
+      const isStarting = status === "STARTING";
       const isActive = inst.id === state.activeInstanceId;
       const mapName = inst.map || inst.world || "TheIsland";
       const displayName = inst.name || mapName;
@@ -269,9 +270,9 @@
       const primaryBadge = "";
       const activeBorder = isActive ? " border-color: rgba(60, 163, 116, 0.55);" : "";
 
-      const powerButtons = isRunning
+      const powerButtons = (isRunning || isStarting)
         ? '<button type="button" class="btn btn-outline" data-hub-action="stop" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem; color: var(--status-offline); border-color: rgba(248, 81, 73, 0.4);">' + esc(tr("btn.stop", null, "Detener")) + "</button>" +
-          '<button type="button" class="btn btn-secondary" data-hub-action="restart" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem;">' + esc(tr("btn.restart", null, "Reiniciar")) + "</button>"
+          (isRunning ? '<button type="button" class="btn btn-secondary" data-hub-action="restart" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem;">' + esc(tr("btn.restart", null, "Reiniciar")) + "</button>" : "")
         : '<button type="button" class="btn btn-secondary" data-hub-action="start" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.start", null, "Iniciar")) + "</button>";
 
       const editButton =
@@ -334,7 +335,7 @@
 
   async function loadHubCards(silent) {
     try {
-      const res = await fetch("/api/cluster/instances", { cache: "no-store" });
+      const res = await fetch("/api/cluster/instances", { cache: "no-store", credentials: "same-origin" });
       if (!res.ok) {
         if (!silent) notify("No se pudo cargar la lista de mapas (" + res.status + ").", "error");
         return state.instances;
@@ -628,6 +629,23 @@
     updateNavGroupsVisibility(state.viewMode);
   }
 
+  function startHubPolling() {
+    if (state.pollTimer) return;
+    state.pollTimer = window.setInterval(function () {
+      if (document.hidden || state.viewMode !== "hub") return;
+      const clusterPane = document.getElementById("tab-cluster");
+      if (clusterPane && !clusterPane.classList.contains("active")) return;
+      loadHubCards(true);
+    }, 4000);
+  }
+
+  function stopHubPolling() {
+    if (state.pollTimer) {
+      window.clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
   function initHub() {
     hydrateInitialState();
     bindGridEvents();
@@ -661,8 +679,24 @@
       updateNavGroupsVisibility(nextMode);
       if (nextMode === "hub") {
         loadHubCards(true);
+        startHubPolling();
+      } else {
+        stopHubPolling();
       }
     });
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && state.viewMode === "hub") {
+        const clusterPane = document.getElementById("tab-cluster");
+        if (!clusterPane || clusterPane.classList.contains("active")) {
+          loadHubCards(true);
+        }
+      }
+    });
+
+    if (state.viewMode === "hub") {
+      startHubPolling();
+    }
 
     window.addEventListener("ark:language_changed", function () {
       syncSummaryKpis(state.lastUpdatedTime ? { _updatedAt: state.lastUpdatedTime } : null);
