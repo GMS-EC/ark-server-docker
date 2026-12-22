@@ -1473,6 +1473,7 @@ class ArkDatabase:
         password_hash: Optional[str] = None,
         increment_token_version: bool = False,
         last_login_at: Optional[str] = None,
+        username: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         uid = int(user_id)
         now = _now_iso()
@@ -1480,6 +1481,7 @@ class ArkDatabase:
             row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
             if not row:
                 return None
+            new_username = str(username).strip().lower() if username is not None else str(row["username"])
             new_display = str(display_name) if display_name is not None else str(row["display_name"])
             new_role = str(role_id).strip().lower() if role_id is not None else str(row["role_id"])
             new_owner = (1 if is_owner else 0) if is_owner is not None else int(row["is_owner"])
@@ -1490,11 +1492,12 @@ class ArkDatabase:
             conn.execute(
                 """
                 UPDATE users
-                SET display_name = ?, role_id = ?, is_owner = ?, is_active = ?,
+                SET username = ?, display_name = ?, role_id = ?, is_owner = ?, is_active = ?,
                     password_hash = ?, token_version = ?, updated_at = ?, last_login_at = ?
                 WHERE id = ?
                 """,
                 (
+                    new_username,
                     new_display,
                     new_role,
                     new_owner,
