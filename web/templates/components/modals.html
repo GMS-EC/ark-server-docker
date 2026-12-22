@@ -125,7 +125,7 @@
         <form id="my-account-profile-form" autocomplete="off" style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 10px;">
           <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-main);" data-i18n="my_account.profile_title">Información personal</div>
           <div id="my-account-profile-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.8rem; white-space: pre-line;"></div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
             <div class="form-group" style="margin-bottom: 0;">
               <label for="my-account-display-name" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.display_name">Nombre completo</label>
               <input type="text" id="my-account-display-name" class="form-input" maxlength="64" placeholder="Tu nombre" data-i18n-placeholder="my_account.display_name_placeholder" style="width: 100%; box-sizing: border-box;">
@@ -152,7 +152,7 @@
             <label for="my-account-pwd-current" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.pwd_current">Contraseña actual</label>
             <input type="password" id="my-account-pwd-current" class="form-input" autocomplete="current-password" required style="width: 100%; box-sizing: border-box;">
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
             <div class="form-group" style="margin-bottom: 0;">
               <label for="my-account-pwd-new" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.pwd_new">Nueva contraseña</label>
               <input type="password" id="my-account-pwd-new" class="form-input" autocomplete="new-password" minlength="8" required style="width: 100%; box-sizing: border-box;">
@@ -189,7 +189,7 @@
                   <div style="font-size: 0.72rem; color: var(--text-dim); margin-bottom: 2px;" data-i18n="my_account.2fa_secret_label">Secreto manual (Base32)</div>
                   <code id="my-account-2fa-secret" style="display: block; padding: 6px 8px; border-radius: 6px; background: var(--bg-input); border: 1px solid var(--border-color); font-size: 0.8rem; word-break: break-all; color: var(--text-main);">-</code>
                 </div>
-                <div style="display: flex; gap: 8px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                   <input type="text" id="my-account-2fa-code" class="form-input" inputmode="numeric" maxlength="6" placeholder="Código 6 dígitos" data-i18n-placeholder="my_account.2fa_code_placeholder" style="flex: 1; font-family: var(--font-mono); letter-spacing: 0.14em;">
                   <button type="button" class="btn btn-primary" id="btn-my-account-2fa-confirm" data-i18n="my_account.2fa_confirm" style="padding: 7px 12px; font-size: 0.8rem;">Confirmar</button>
                 </div>
@@ -257,36 +257,43 @@
           <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_identity">Identidad del Servidor</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
             <div>
-              <label class="form-label" for="edit-inst-name" data-i18n="hub.edit_name">Nombre del Servidor</label>
-              <input type="text" class="form-input" id="edit-inst-name" required>
+              <label class="form-label" for="edit-inst-name" data-i18n="hub.edit_name" style="display: block; margin-bottom: 6px;">Nombre del Servidor</label>
+              <input type="text" class="form-input" id="edit-inst-name" style="width: 100%;" required>
             </div>
             <div>
-              <label class="form-label" for="edit-inst-session-name" data-i18n="hub.edit_session_name">Nombre de Sesión (ARK)</label>
-              <input type="text" class="form-input" id="edit-inst-session-name" placeholder="ARK Cluster Server">
+              <label class="form-label" for="edit-inst-session-name" data-i18n="hub.edit_session_name" style="display: block; margin-bottom: 6px;">Nombre de Sesión (ARK)</label>
+              <input type="text" class="form-input" id="edit-inst-session-name" style="width: 100%;" placeholder="ARK Cluster Server">
             </div>
           </div>
         </div>
 
         <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 12px;">
-          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_network">Red, Puertos y Dirección de Conexión</div>
+          <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_network">Red, Puertos y Túneles Playit.gg</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
             <div>
-              <label class="form-label" for="edit-inst-server-port" data-i18n="hub.edit_game_port">Puerto Juego (UDP)</label>
-              <input type="number" class="form-input" id="edit-inst-server-port" min="1" max="65535" required>
+              <label class="form-label" for="edit-inst-server-port" data-i18n="hub.edit_game_port" style="display: block; margin-bottom: 6px;">Puerto Juego (UDP)</label>
+              <input type="number" class="form-input" id="edit-inst-server-port" style="width: 100%;" min="1" max="65535" required>
             </div>
             <div>
-              <label class="form-label" for="edit-inst-query-port" data-i18n="hub.edit_query_port">Puerto Query (UDP)</label>
-              <input type="number" class="form-input" id="edit-inst-query-port" min="1" max="65535" required>
+              <label class="form-label" for="edit-inst-query-port" data-i18n="hub.edit_query_port" style="display: block; margin-bottom: 6px;">Puerto Query (UDP)</label>
+              <input type="number" class="form-input" id="edit-inst-query-port" style="width: 100%;" min="1" max="65535" required>
             </div>
             <div>
-              <label class="form-label" for="edit-inst-rcon-port" data-i18n="hub.edit_rcon_port">Puerto RCON (TCP)</label>
-              <input type="number" class="form-input" id="edit-inst-rcon-port" min="1" max="65535" required>
+              <label class="form-label" for="edit-inst-rcon-port" data-i18n="hub.edit_rcon_port" style="display: block; margin-bottom: 6px;">Puerto RCON (TCP)</label>
+              <input type="number" class="form-input" id="edit-inst-rcon-port" style="width: 100%;" min="1" max="65535" required>
             </div>
           </div>
-          <div>
-            <label class="form-label" for="edit-inst-public-address" data-i18n="hub.edit_public_addr">IP / Dominio de Conexión (Playit.gg / Dominio)</label>
-            <input type="text" class="form-input" id="edit-inst-public-address" placeholder="ark.midominio.com:27015">
-            <div style="font-size: 0.74rem; color: var(--text-dim); margin-top: 4px;" data-i18n="hub.edit_public_addr_hint">Opcional. Déjalo vacío para usar automáticamente la IP/host del navegador y el puerto Query.</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+            <div>
+              <label class="form-label" for="edit-inst-public-address" data-i18n="hub.edit_public_query_addr" style="display: block; margin-bottom: 6px;">Dominio Query — Steam (UDP)</label>
+              <input type="text" class="form-input" id="edit-inst-public-address" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" placeholder="ej: xxx.tun.ply.gg:44533">
+              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; line-height: 1.35;" data-i18n="hub.edit_public_query_hint">Túnel UDP al puerto <strong>Query</strong> (27015). Lo usa Steam y el botón Copiar (<code>steam://connect</code>).</div>
+            </div>
+            <div>
+              <label class="form-label" for="edit-inst-public-game-address" data-i18n="hub.edit_public_game_addr" style="display: block; margin-bottom: 6px;">Dominio Juego — ARK (UDP)</label>
+              <input type="text" class="form-input" id="edit-inst-public-game-address" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" placeholder="ej: xxx.tun.ply.gg:44565">
+              <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; line-height: 1.35;" data-i18n="hub.edit_public_game_hint">Túnel UDP al puerto de <strong>Juego</strong> (7777). Tráfico directo de partida en Playit.gg.</div>
+            </div>
           </div>
         </div>
 
@@ -294,16 +301,16 @@
           <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="hub.edit_sec_ark">Capacidad y Seguridad (ARK)</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
             <div>
-              <label class="form-label" for="edit-inst-max-players" data-i18n="hub.edit_max_players">Jugadores Máx.</label>
-              <input type="number" class="form-input" id="edit-inst-max-players" min="1" max="500" required>
+              <label class="form-label" for="edit-inst-max-players" data-i18n="hub.edit_max_players" style="display: block; margin-bottom: 6px;">Jugadores Máx.</label>
+              <input type="number" class="form-input" id="edit-inst-max-players" style="width: 100%;" min="1" max="500" required>
             </div>
             <div>
-              <label class="form-label" for="edit-inst-server-pwd" data-i18n="hub.edit_server_pwd">Contraseña del Servidor</label>
-              <input type="password" class="form-input" id="edit-inst-server-pwd" placeholder="Dejar vacío para mantener" autocomplete="new-password">
+              <label class="form-label" for="edit-inst-server-pwd" data-i18n="hub.edit_server_pwd" style="display: block; margin-bottom: 6px;">Contraseña del Servidor</label>
+              <input type="password" class="form-input" id="edit-inst-server-pwd" style="width: 100%;" placeholder="Dejar vacío para mantener" autocomplete="new-password">
             </div>
             <div>
-              <label class="form-label" for="edit-inst-rcon-pwd" data-i18n="hub.edit_rcon_pwd">Contraseña RCON</label>
-              <input type="password" class="form-input" id="edit-inst-rcon-pwd" placeholder="Dejar vacío para mantener" autocomplete="new-password">
+              <label class="form-label" for="edit-inst-rcon-pwd" data-i18n="hub.edit_rcon_pwd" style="display: block; margin-bottom: 6px;">Contraseña RCON</label>
+              <input type="password" class="form-input" id="edit-inst-rcon-pwd" style="width: 100%;" placeholder="Dejar vacío para mantener" autocomplete="new-password">
             </div>
           </div>
         </div>
@@ -344,7 +351,7 @@
           </select>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px;">
           <div class="form-group" style="margin-bottom: 0;">
             <label class="form-label" for="add-inst-port" style="font-size: 0.82rem;" data-i18n="cluster.field_game_port">Puerto Juego (UDP):</label>
             <input type="number" id="add-inst-port" class="form-input" value="7779" style="font-size: 0.88rem;">
@@ -355,12 +362,21 @@
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom: 14px;">
-          <label class="form-label" for="add-inst-public-address" style="font-size: 0.82rem;" data-i18n="cluster.field_public_addr">IP / Dominio de Conexión (Playit.gg / Dominio):</label>
-          <input type="text" id="add-inst-public-address" class="form-input" placeholder="ej: mi-ark.tun.ply.gg:27015 (opcional)" data-i18n-placeholder="cluster.field_public_addr_placeholder" style="font-size: 0.86rem; font-family: var(--font-mono);">
-          <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px;" data-i18n="cluster.field_public_addr_hint">
-            Configúrala manualmente si ejecutas Playit.gg u otro túnel/dominio en el servidor base.
-          </small>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="add-inst-public-address" style="font-size: 0.8rem; display: block; margin-bottom: 4px;" data-i18n="cluster.field_public_query_addr">Dominio Query — Steam (UDP):</label>
+            <input type="text" id="add-inst-public-address" class="form-input" placeholder="ej: xxx.tun.ply.gg:44533" style="font-size: 0.82rem; font-family: var(--font-mono); width: 100%;">
+            <small style="color: var(--text-dim); font-size: 0.71rem; display: block; margin-top: 4px;">
+              Túnel UDP al puerto Query (27015). Lo usa Steam.
+            </small>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="add-inst-public-game-address" style="font-size: 0.8rem; display: block; margin-bottom: 4px;" data-i18n="cluster.field_public_game_addr">Dominio Juego — ARK (UDP):</label>
+            <input type="text" id="add-inst-public-game-address" class="form-input" placeholder="ej: xxx.tun.ply.gg:44565" style="font-size: 0.82rem; font-family: var(--font-mono); width: 100%;">
+            <small style="color: var(--text-dim); font-size: 0.71rem; display: block; margin-top: 4px;">
+              Túnel UDP al puerto de juego (7777).
+            </small>
+          </div>
         </div>
 
         <div class="form-group" style="margin-bottom: 14px;">
@@ -368,7 +384,7 @@
           <input type="number" id="add-inst-players" class="form-input" value="20" style="font-size: 0.88rem;">
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 8px;">
           <div class="form-group" style="margin-bottom: 0;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
               <label class="form-label" for="add-inst-rcon" style="font-size: 0.82rem; margin-bottom: 0;" data-i18n="cluster.field_rcon_port">Puerto RCON (Interno):</label>

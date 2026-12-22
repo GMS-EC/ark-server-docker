@@ -73,6 +73,7 @@ class ClusterManager:
             "max_players": settings.max_players,
             "alt_save_dir": settings.world,
             "public_address": "",
+            "public_game_address": "",
             "is_primary": True,
             "enabled": True,
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -108,6 +109,7 @@ class ClusterManager:
                 "max_players": int(row.get("max_players") or settings.max_players),
                 "alt_save_dir": str(row.get("alt_save_dir") or map_name),
                 "public_address": str(cfg.get("public_address") or "").strip(),
+                "public_game_address": str(cfg.get("public_game_address") or "").strip(),
                 "is_primary": bool(cfg.get("is_primary", iid == DEFAULT_INSTANCE_ID)),
                 "enabled": bool(row.get("enabled", True)),
                 "created_at": str(row.get("created_at") or ""),
@@ -412,6 +414,7 @@ class ClusterManager:
             "max_players": int(data.get("max_players") or settings.max_players),
             "alt_save_dir": alt_save_dir,
             "public_address": str(data.get("public_address") or "").strip(),
+            "public_game_address": str(data.get("public_game_address") or "").strip(),
             "is_primary": False,
             "enabled": True,
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -456,6 +459,8 @@ class ClusterManager:
             inst["enabled"] = bool(data["enabled"])
         if "public_address" in data and data["public_address"] is not None:
             inst["public_address"] = str(data["public_address"]).strip()
+        if "public_game_address" in data and data["public_game_address"] is not None:
+            inst["public_game_address"] = str(data["public_game_address"]).strip()
 
         if self.get_instance_status(instance_id) == "RUNNING":
             if any(k in data for k in ("server_port", "query_port", "rcon_port")):

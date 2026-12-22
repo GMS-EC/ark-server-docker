@@ -24,7 +24,7 @@
         <span data-i18n="notifications.smtp_enable">Habilitar envíos por SMTP</span>
       </label>
 
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
         <div class="form-group" style="margin-bottom: 0;">
           <label for="smtp-host" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_host">Servidor SMTP (Host)</label>
           <input type="text" id="smtp-host" class="form-input" placeholder="ej. smtp.gmail.com" data-i18n-placeholder="notifications.smtp_host_placeholder" style="width: 100%; box-sizing: border-box;">
@@ -35,7 +35,7 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
         <div class="form-group" style="margin-bottom: 0;">
           <label for="smtp-username" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_username">Usuario SMTP</label>
           <input type="text" id="smtp-username" class="form-input" placeholder="correo@dominio.com" data-i18n-placeholder="notifications.smtp_username_placeholder" style="width: 100%; box-sizing: border-box;">
@@ -46,7 +46,7 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
         <div class="form-group" style="margin-bottom: 0;">
           <label for="smtp-from" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_from">Correo remitente (From)</label>
           <input type="email" id="smtp-from" class="form-input" placeholder="ark@tudominio.com" data-i18n-placeholder="notifications.smtp_from_placeholder" style="width: 100%; box-sizing: border-box;">
@@ -90,7 +90,7 @@
         <span data-i18n="notifications.tg_enable">Habilitar alertas por Telegram</span>
       </label>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
         <div class="form-group" style="margin-bottom: 0;">
           <label for="tg-bot-token" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;"><span data-i18n="notifications.tg_bot_token">Bot Token</span> <span id="tg-token-hint" style="color: var(--accent-primary);"></span></label>
           <input type="password" id="tg-bot-token" class="form-input" placeholder="123456:ABC-DEF..." autocomplete="new-password" style="width: 100%; box-sizing: border-box;">
