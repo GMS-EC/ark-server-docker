@@ -427,32 +427,39 @@ class RBACManager:
                 roles_created.append(role_id)
 
         owner_created = False
+        owner_synced = False
         owner_user: Optional[Dict[str, Any]] = None
 
-        if db_obj.count_users() == 0:
-            raw_user = (
-                getattr(settings_obj, "panel_user", None)
-                or getattr(settings_obj, "admin_user", None)
-                or "admin"
+        raw_user = (
+            getattr(settings_obj, "panel_user", None)
+            or getattr(settings_obj, "admin_user", None)
+            or "admin"
+        )
+        raw_pass = getattr(settings_obj, "panel_password", None)
+        if raw_pass is None:
+            raw_pass = getattr(settings_obj, "admin_password", None)
+
+        try:
+            env_username = validate_username(str(raw_user))
+        except RBACError:
+            logger.warning(
+                "[RBAC] Usuario inicial '%s' no cumple el patrón seguro; usando 'admin' como owner inicial.",
+                raw_user,
             )
-            raw_pass = getattr(settings_obj, "panel_password", None)
-            if raw_pass is None:
-                raw_pass = getattr(settings_obj, "admin_password", None)
-            if not raw_pass:
-                raw_pass = "adminpassword"
+            env_username = "admin"
 
-            try:
-                username = validate_username(str(raw_user))
-            except RBACError:
-                logger.warning(
-                    "[RBAC] Usuario inicial '%s' no cumple el patrón seguro; usando 'admin' como owner inicial.",
-                    raw_user,
-                )
-                username = "admin"
+        env_pass_str = str(raw_pass or "")
+        env_sig = (
+            hashlib.sha256(f"env-owner:v1:{env_username}:{env_pass_str}".encode("utf-8")).hexdigest()
+            if env_pass_str
+            else ""
+        )
 
-            pw_hash = hash_password(str(raw_pass), validate_length=False)
+        if db_obj.count_users() == 0:
+            effective_pass = env_pass_str or "adminpassword"
+            pw_hash = hash_password(effective_pass, validate_length=False)
             created = db_obj.create_user(
-                username=username,
+                username=env_username,
                 password_hash=pw_hash,
                 role_id="owner",
                 display_name="Owner",
@@ -465,12 +472,51 @@ class RBACManager:
                 role_id="owner",
                 permissions_override=None,
             )
+            if env_sig:
+                db_obj.set_meta("rbac_last_env_owner_sig", env_sig)
             owner_created = True
             owner_user = self._attach_user_details(db_obj, created)
+        elif env_sig:
+            # Sincronización de emergencia: si PANEL_USER o PANEL_PASSWORD cambian respecto a la última
+            # firma aplicada desde entorno, actualiza el owner y revoca sesiones anteriores.
+            # En reinicios normales sin cambios en .env, respeta contraseñas cambiadas desde la web.
+            last_sig = db_obj.get_meta("rbac_last_env_owner_sig", "")
+            if last_sig != env_sig:
+                all_users = db_obj.list_users()
+                target_owner = db_obj.get_user_by_username(env_username)
+                if target_owner is None or not target_owner.get("is_owner"):
+                    owners = [u for u in all_users if u.get("is_owner")]
+                    owners.sort(key=lambda u: (0 if u.get("is_active") else 1, int(u["id"])))
+                    target_owner = owners[0] if owners else None
+
+                if target_owner is not None:
+                    new_username = None
+                    if str(target_owner["username"]).lower() != env_username:
+                        existing_other = db_obj.get_user_by_username(env_username)
+                        if existing_other is None or int(existing_other["id"]) == int(target_owner["id"]):
+                            new_username = env_username
+
+                    needs_pw_update = not verify_password(env_pass_str, str(target_owner.get("password_hash") or ""))
+                    if needs_pw_update or new_username is not None or not target_owner.get("is_active"):
+                        updated = db_obj.update_user(
+                            int(target_owner["id"]),
+                            username=new_username,
+                            is_active=True,
+                            password_hash=hash_password(env_pass_str, validate_length=False) if needs_pw_update else None,
+                            increment_token_version=bool(needs_pw_update or new_username is not None),
+                        )
+                        owner_synced = True
+                        owner_user = self._attach_user_details(db_obj, updated) if updated else None
+                        logger.info(
+                            "[RBAC] Credenciales de owner '%s' sincronizadas desde variables de entorno (cambio detectado en PANEL_USER/PANEL_PASSWORD).",
+                            (updated or target_owner)["username"],
+                        )
+                db_obj.set_meta("rbac_last_env_owner_sig", env_sig)
 
         return {
             "roles_created": roles_created,
             "owner_created": owner_created,
+            "owner_synced": owner_synced,
             "owner": owner_user,
         }
 
