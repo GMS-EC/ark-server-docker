@@ -271,6 +271,24 @@
             statDiskBar.style.width = `${Math.min(Math.max(diskQuota > 0 ? diskPct : 0, 0), 100)}%`;
         }
 
+        // Sincronizar bloqueo de botones de energía en Consola según estado real
+        const stUpper = statusStr.toUpperCase();
+        const isRunning = stUpper === "RUNNING" || stUpper === "ONLINE";
+        const isStarting = stUpper === "STARTING";
+        const isStopping = stUpper === "STOPPING";
+        const setPowerBtn = (id, disabled) => {
+            const btn = getEl(id);
+            if (!btn) return;
+            btn.disabled = Boolean(disabled);
+            if (btn.style) {
+                btn.style.opacity = disabled ? "0.45" : "";
+                btn.style.cursor = disabled ? "not-allowed" : "";
+            }
+        };
+        setPowerBtn("btn-server-start", isRunning || isStarting || isStopping);
+        setPowerBtn("btn-server-stop", (!isRunning && !isStarting) || isStopping);
+        setPowerBtn("btn-server-restart", !isRunning || isStopping);
+
         // Banner anti-OOM (#ram-alert-banner)
         updateRamAlertBanner(curr);
 
