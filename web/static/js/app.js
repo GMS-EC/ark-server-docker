@@ -661,17 +661,37 @@ function switchTab(tabId, options) {
 }
 
 // --- Controles de Servidor ---
+function _lockConsolePowerButtons(startDisabled, stopDisabled, restartDisabled) {
+    const apply = (id, dis) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = Boolean(dis);
+        el.style.opacity = dis ? "0.45" : "";
+        el.style.cursor = dis ? "not-allowed" : "";
+    };
+    apply("btn-server-start", startDisabled);
+    apply("btn-server-stop", stopDisabled);
+    apply("btn-server-restart", restartDisabled);
+}
+
 async function startServer() {
     if (currentInstanceId && currentInstanceId !== "main") {
         return startClusterInstance(currentInstanceId);
     }
+    _lockConsolePowerButtons(true, false, true);
     showToast("Iniciando servidor de ARK...", "info");
-    const res = await fetch("/api/server/start", { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Servidor de ARK arrancado.", "success");
-    } else {
-        showToast("No se pudo iniciar el servidor.", "error");
+    try {
+        const res = await fetch("/api/server/start", { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+            showToast("Servidor de ARK arrancado.", "success");
+        } else {
+            _lockConsolePowerButtons(false, true, true);
+            showToast(data.error || "No se pudo iniciar el servidor.", "error");
+        }
+    } catch (_) {
+        _lockConsolePowerButtons(false, true, true);
+        showToast("Error de red al iniciar el servidor.", "error");
     }
 }
 
@@ -686,11 +706,17 @@ async function stopServer() {
         danger: true
     });
     if (!ok) return;
+    _lockConsolePowerButtons(true, true, true);
     showToast("Deteniendo servidor...", "info");
-    const res = await fetch("/api/server/stop", { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Servidor detenido.", "success");
+    try {
+        const res = await fetch("/api/server/stop", { method: "POST" });
+        const data = await res.json();
+        if (data.success) {
+            showToast("Servidor detenido.", "success");
+            _lockConsolePowerButtons(false, true, true);
+        }
+    } catch (_) {
+        showToast("Error de red al detener el servidor.", "error");
     }
 }
 
@@ -705,6 +731,7 @@ async function restartServer() {
         warning: true
     });
     if (!ok) return;
+    _lockConsolePowerButtons(true, true, true);
     showToast("Reiniciando servidor...", "info");
     await fetch("/api/server/restart", { method: "POST" });
 }
