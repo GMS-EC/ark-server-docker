@@ -1103,7 +1103,10 @@ async function loadClusterInstances(forceDirect) {
             }
         }
 
-        // 2. Actualizar tarjetas de nodos en tab-cluster
+        // 2. Actualizar tarjetas de nodos en tab-cluster (delegado a ArkHub si está disponible para no pisar sus botones/KPIs)
+        if (window.ArkHub && typeof window.ArkHub.syncFromPayload === "function") {
+            window.ArkHub.syncFromPayload(clusterData);
+        } else {
         const grid = document.getElementById("cluster-instances-grid");
         if (grid) {
             grid.innerHTML = "";
@@ -1185,7 +1188,8 @@ async function loadClusterInstances(forceDirect) {
             const summaryId = document.getElementById("cluster-summary-id");
             if (summaryId && clusterData.cluster_id) summaryId.textContent = clusterData.cluster_id;
             const summaryNodes = document.getElementById("cluster-summary-nodes");
-            if (summaryNodes) summaryNodes.textContent = `${onlineCount} / ${instances.length} Online`;
+            if (summaryNodes) summaryNodes.textContent = `${instances.length} (${onlineCount} online)`;
+        }
         }
 
         // 3. Poblador de selector de mapas en el modal
