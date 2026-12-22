@@ -1,76 +1,271 @@
-{% from "components/icons.html" import icon %}
-<!-- Streamlined Server Overview Strip -->
-<div class="server-overview-banner" id="server-overview-banner">
+<!-- Top Server Telemetry Strip (Server Mode Only) -->
+<div class="server-overview-banner" id="server-overview-banner" data-telemetry-strip="server">
   <!-- Mobile Summary & Toggle Header -->
-  <div class="banner-mobile-bar" id="banner-mobile-bar" role="button" tabindex="0" onclick="document.getElementById('server-overview-banner').classList.toggle('expanded');">
+  <div class="banner-mobile-bar" id="banner-mobile-bar" role="button" tabindex="0" onclick="document.getElementById('overview-grid').classList.toggle('expanded');">
     <div class="banner-mobile-left">
-      <span class="status-dot {% if not is_installed %}offline{% else %}{{ status.lower() }}{% endif %}" id="banner-mob-dot"></span>
-      <span class="banner-mob-title" id="banner-mob-title">Resumen del Servidor</span>
-      <span class="banner-mob-pill tone-info" id="banner-mob-map">{{ world }}</span>
+      <span class="status-dot {% if not is_installed %}offline{% else %}{{ status.lower() }}{% endif %}" id="banner-mob-dot" style="width: 8px; height: 8px; border-radius: 50%; display: inline-block;"></span>
+      <span class="banner-mob-title" id="banner-mob-title" style="font-weight: 600; font-size: 0.82rem;" data-i18n="banner.mobile_title">Detalles del Servidor ARK</span>
+      <span class="banner-mob-pill" id="banner-mob-map" style="color: var(--accent-info); font-size: 0.75rem; font-weight: 700; background: rgba(110, 168, 216, 0.12); border: 1px solid rgba(110, 168, 216, 0.3); border-radius: 4px; padding: 1px 6px;">{{ world }}</span>
     </div>
     <div class="banner-mobile-right" id="banner-mobile-toggle-btn">
-      <span class="banner-toggle-hint">Detalles</span>
-      {{ icon("chevron-down", 14, "banner-chevron-icon") }}
+      <span class="banner-toggle-hint" style="font-size: 0.74rem; color: var(--text-dim);" data-i18n="banner.mobile_details">Detalles</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
   </div>
 
   <div class="overview-grid" id="overview-grid">
-    <!-- Bloque 1: Identidad & Estado -->
+    <!-- Columna 1: Estado, Actividad, Zona Horaria -->
     <div class="overview-col">
       <div class="overview-item">
-        <span class="overview-label">Sesión</span>
-        <span class="overview-val highlight-name" id="top-server-name">{{ session_name }}</span>
-      </div>
-      <div class="overview-item">
-        <span class="overview-label">Estado & Actividad</span>
-        {% set _st_raw = 'OFFLINE' if not is_installed else status %}
-        {% set _st_labels = {'RUNNING': 'EN LÍNEA', 'STARTING': 'INICIANDO', 'STOPPING': 'DETENIENDO', 'INSTALLING': 'INSTALANDO', 'OFFLINE': 'DETENIDO'} %}
-        <span class="overview-val-group">
-          <span class="overview-val status-text-inline {{ _st_raw.lower() }}" id="top-server-status">
-            {% if not is_installed %}Sin instalar{% else %}{{ _st_labels.get(_st_raw, _st_raw) }}{% endif %}
-          </span>
-          <span class="overview-sep">&middot;</span>
-          <span class="overview-val uptime-live" id="top-server-uptime">{{ metrics.uptime_formatted }}</span>
+        <span class="overview-label" data-i18n="banner.status_label">Estado del Servidor:</span>
+        <span class="overview-val status-text-inline {% if not is_installed %}offline{% else %}{{ status.lower() }}{% endif %}" id="top-server-status"{% if not is_installed %} data-i18n="banner.not_installed"{% endif %}>
+          {% if not is_installed %}Sin instalar{% else %}{{ status }}{% endif %}
         </span>
       </div>
       <div class="overview-item">
-        <span class="overview-label">Zona horaria</span>
+        <span class="overview-label" data-i18n="banner.uptime_label">Actividad:</span>
+        <span class="overview-val uptime-live" id="top-server-uptime">{{ metrics.uptime_formatted }}</span>
+      </div>
+      <div class="overview-item">
+        <span class="overview-label" data-i18n="banner.timezone_label">Zona horaria:</span>
         <span class="overview-val highlight-tz" id="top-server-timezone">{{ timezone }}</span>
       </div>
     </div>
 
-    <!-- Bloque 2: Recursos en Vivo -->
+    <!-- Columna 2: CPU, Memoria, Jugadores -->
     <div class="overview-col">
       <div class="overview-item">
-        <span class="overview-label">CPU Servidor</span>
-        <span class="overview-val mono-val" id="top-server-cpu">{{ metrics.cpu_percent }} %</span>
+        <span class="overview-label" data-i18n="banner.cpu_label">CPU Servidor:</span>
+        <span class="overview-val" id="top-server-cpu">{{ metrics.cpu_percent }} %</span>
       </div>
       <div class="overview-item">
-        <span class="overview-label">RAM Servidor</span>
-        <span class="overview-val mono-val highlight-accent" id="top-server-ark-memory">{{ metrics.ark_ram_gb }} GB</span>
+        <span class="overview-label" data-i18n="banner.ram_label">RAM Servidor:</span>
+        <span class="overview-val" id="top-server-ark-memory" style="font-weight: 700; color: var(--accent-info);">{{ metrics.ark_ram_gb }} GB</span>
       </div>
       <div class="overview-item">
-        <span class="overview-label">Disco</span>
-        <span class="overview-val mono-val" id="top-server-disk">{{ metrics.disk_used_gb }} / {{ metrics.disk_total_gb }} GB</span>
+        <span class="overview-label" data-i18n="banner.survivors_label">Supervivientes:</span>
+        <span class="overview-val highlight-players" id="top-server-players">0 / {{ max_players }}</span>
       </div>
     </div>
 
-    <!-- Bloque 3: Conectividad & Jugadores -->
+    <!-- Columna 3: Sesión, Mapa/Disco, Puerto y Enlace Steam -->
     <div class="overview-col">
       <div class="overview-item">
-        <span class="overview-label">Supervivientes</span>
-        <span class="overview-val mono-val highlight-players" id="top-server-players">0 / {{ max_players }}</span>
+        <span class="overview-label" data-i18n="banner.session_name_label">Nombre de Sesión:</span>
+        <span class="overview-val highlight-name" id="top-server-name">{{ session_name }}</span>
       </div>
-      <div class="overview-item overview-item-action">
-        <div class="overview-kv">
-          <span class="overview-label">Puerto</span>
-          <span class="overview-val mono-val" id="top-server-port">{{ server_port }} (UDP)</span>
+      <div class="overview-item">
+        <span class="overview-label" data-i18n="banner.map_disk_label">Mapa / Disco:</span>
+        <span class="overview-val">
+          <span id="top-server-map" style="color: var(--accent-info); margin-right: 6px;">{{ world }}</span>
+          <span id="top-server-disk">{{ metrics.disk_used_gb }} / {{ metrics.disk_total_gb }} GB</span>
+        </span>
+      </div>
+      <div class="overview-item" style="display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <span class="overview-label" data-i18n="banner.port_rcon_label">Puerto / RCON:</span>
+          <span class="overview-val" id="top-server-port">{{ server_port }} (UDP)</span>
+          <span class="overview-val" id="top-server-rcon" style="font-size: 0.72rem; color: var(--text-dim); margin-left: 4px;">:{{ rcon_port }}</span>
         </div>
-        <button type="button" class="btn btn-outline btn-steam-copy" onclick="copySteamConnectLink()" title="Copiar enlace directo de conexión para Steam (steam://connect/...)">
-          {{ icon("link", 12) }}
-          <span>Enlace Steam</span>
+        <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 4px; border-color: rgba(110, 168, 216, 0.45); color: var(--accent-info);" onclick="if (typeof copySteamConnectLink === 'function') { copySteamConnectLink(); } else if (window.ArkShell) { window.ArkShell.copyConnectLink(); }" title="Copiar enlace directo de conexión para Steam (steam://connect/...)" data-i18n-title="banner.steam_link_title">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span data-i18n="banner.steam_link">Enlace Steam</span>
         </button>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Alerta Anti-OOM (actualizada por metrics.js) -->
+<div id="ram-alert-banner" class="ram-alert-banner hidden" role="alert" aria-hidden="true" data-level="none" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;border:1px solid rgba(217,155,56,0.45);background:rgba(217,155,56,0.12);color:var(--text-main);font-size:0.82rem;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <span id="ram-alert-text" style="font-weight:600;"></span>
+    <span style="display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:0.78rem;white-space:nowrap;">
+      <strong id="ram-alert-pct"></strong>
+      <span id="ram-alert-usage" style="color:var(--text-muted);"></span>
+    </span>
+  </div>
+</div>
+
+<!-- Alertas Persistentes por Instancia (Crash-Loop / instance_alerts) -->
+<div id="instance-alerts-banner" class="instance-alerts-banner hidden" role="region" aria-live="polite" aria-label="Alertas persistentes de la instancia" data-i18n-aria-label="banner.alerts_aria" style="display:none;margin-bottom:12px;"></div>
+<script>
+(function (global) {
+  "use strict";
+
+  var lastAlerts = null;
+
+  function tr(key, vars, fallback) {
+    if (global.ArkUtils && typeof global.ArkUtils.t === "function") {
+      return global.ArkUtils.t(key, vars, fallback);
+    }
+    if (global.I18n && typeof global.I18n.t === "function") {
+      return global.I18n.t(key, vars, fallback);
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+
+  function getContainer() {
+    return typeof document !== "undefined" ? document.getElementById("instance-alerts-banner") : null;
+  }
+
+  function renderAlerts(alerts) {
+    lastAlerts = Array.isArray(alerts) ? alerts : [];
+    const container = getContainer();
+    if (!container) return;
+
+    while (container.firstChild) {
+      container.removeChild(container.firstChild);
+    }
+
+    const list = lastAlerts;
+    if (list.length === 0) {
+      container.classList.add("hidden");
+      container.style.display = "none";
+      container.setAttribute("aria-hidden", "true");
+      return;
+    }
+
+    container.classList.remove("hidden");
+    container.style.display = "flex";
+    container.style.flexDirection = "column";
+    container.style.gap = "8px";
+    container.setAttribute("aria-hidden", "false");
+
+    list.forEach(function (alertItem) {
+      const severity = String((alertItem && alertItem.severity) || "warning").toLowerCase();
+      const isCritical = severity === "critical" || severity === "error";
+
+      const row = document.createElement("div");
+      row.setAttribute("role", "alert");
+      row.setAttribute("data-alert-id", String(alertItem && alertItem.id != null ? alertItem.id : ""));
+      row.style.display = "flex";
+      row.style.alignItems = "center";
+      row.style.justifyContent = "space-between";
+      row.style.gap = "12px";
+      row.style.flexWrap = "wrap";
+      row.style.padding = "10px 14px";
+      row.style.borderRadius = "8px";
+      row.style.fontSize = "0.82rem";
+      row.style.color = "var(--text-main)";
+      row.style.border = isCritical
+        ? "1px solid rgba(248, 81, 73, 0.55)"
+        : "1px solid rgba(217, 155, 56, 0.5)";
+      row.style.background = isCritical
+        ? "rgba(248, 81, 73, 0.14)"
+        : "rgba(217, 155, 56, 0.12)";
+
+      const body = document.createElement("div");
+      body.style.display = "flex";
+      body.style.flexDirection = "column";
+      body.style.gap = "2px";
+      body.style.flex = "1 1 260px";
+
+      const titleEl = document.createElement("strong");
+      titleEl.style.fontWeight = "700";
+      titleEl.textContent = String((alertItem && alertItem.title) || tr("banner.alert_default_title", null, "Alerta de instancia"));
+
+      const msgEl = document.createElement("span");
+      msgEl.style.color = "var(--text-muted)";
+      msgEl.textContent = String((alertItem && alertItem.message) || "");
+
+      body.appendChild(titleEl);
+      body.appendChild(msgEl);
+
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.className = "btn btn-outline";
+      dismissBtn.style.padding = "4px 10px";
+      dismissBtn.style.fontSize = "0.76rem";
+      dismissBtn.style.whiteSpace = "nowrap";
+      dismissBtn.textContent = tr("banner.alert_dismiss", null, "Entendido");
+      dismissBtn.addEventListener("click", function () {
+        dismissAlert(alertItem && alertItem.id, dismissBtn);
+      });
+
+      row.appendChild(body);
+      row.appendChild(dismissBtn);
+      container.appendChild(row);
+    });
+  }
+
+  async function loadAlerts() {
+    if (typeof fetch !== "function") return [];
+    try {
+      const res = await fetch("/api/server/alerts", { credentials: "same-origin" });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const alerts = Array.isArray(data && data.alerts) ? data.alerts : [];
+      renderAlerts(alerts);
+      return alerts;
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  async function dismissAlert(alertId, btnEl) {
+    if (alertId === undefined || alertId === null || alertId === "") return false;
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const res = await fetch("/api/server/alerts/" + encodeURIComponent(String(alertId)) + "/dismiss", {
+        method: "POST",
+        credentials: "same-origin"
+      });
+      if (res.ok) {
+        await loadAlerts();
+        return true;
+      }
+      if (btnEl) btnEl.disabled = false;
+      return false;
+    } catch (_err) {
+      if (btnEl) btnEl.disabled = false;
+      return false;
+    }
+  }
+
+  global.ArkInstanceAlerts = {
+    load: loadAlerts,
+    dismiss: dismissAlert,
+    render: renderAlerts
+  };
+
+  function shouldLoadAlertsNow() {
+    if (typeof document === "undefined") return false;
+    const shell = document.getElementById("app-shell");
+    const viewMode = shell ? shell.getAttribute("data-view-mode") : "server";
+    return viewMode !== "hub";
+  }
+
+  if (typeof document !== "undefined") {
+    const bootAlerts = function () {
+      if (shouldLoadAlertsNow()) {
+        loadAlerts();
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootAlerts);
+    } else {
+      bootAlerts();
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("ark:view-mode-change", function (ev) {
+        if (ev && ev.detail && ev.detail.mode === "server") {
+          loadAlerts();
+        }
+      });
+      window.addEventListener("ark:language_changed", function () {
+        if (lastAlerts !== null) {
+          renderAlerts(lastAlerts);
+        }
+        const uptimeEl = document.getElementById("top-server-uptime");
+        if (uptimeEl) {
+          const curTxt = String(uptimeEl.textContent || "").trim();
+          if (curTxt === "Inactivo" || curTxt === "Inactive" || curTxt === "Idle") {
+            uptimeEl.textContent = tr("banner.uptime_idle", null, "Inactivo");
+          }
+        }
+      });
+    }
+  }
+})(typeof window !== "undefined" ? window : globalThis);
+</script>

@@ -1,115 +1,139 @@
-{% from "components/icons.html" import icon %}
-<!-- TAB: ADMINISTRACIÓN DE CLÚSTER MULTI-MAPA -->
-<div class="card">
-  <div class="tab-header">
+<!-- TAB: HUB DE MAPAS / CLÚSTER -->
+<div class="card hub-panel" id="cluster-hub-panel" style="padding: 24px 28px; margin-bottom: 24px;">
+  <div class="hub-header-row" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; border-bottom: 1px solid var(--border-color); padding-bottom: 18px; flex-wrap: wrap; gap: 16px;">
     <div>
-      <h2 class="tab-title">
-        {{ icon("layers", 22, "text-info") }}
-        <span>Red de Clúster Multi-Mapa</span>
+      <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent-info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span data-i18n="hub.title">Hub de Mapas y Clúster ARK</span>
       </h2>
-      <p class="tab-subtitle">
-        Administración centralizada de mapas de ARK vinculados por obeliscos para transferencia libre de supervivientes y dinos.
+      <p style="margin: 6px 0 0 0; color: var(--text-muted); font-size: 0.86rem; line-height: 1.5;" data-i18n="hub.subtitle">
+        Gestiona todos tus mapas vinculados por obeliscos, supervisa jugadores y RAM en vivo y entra al panel de cada servidor.
       </p>
     </div>
-    <div class="toolbar-group">
-      <button type="button" class="btn btn-outline btn-sm" onclick="syncClusterRatesModal()">
-        {{ icon("repeat", 14) }}
-        <span>Sincronizar Tasas</span>
+    <div class="hub-header-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <button type="button" class="btn btn-outline" id="btn-hub-refresh" onclick="if (window.ArkHub) { window.ArkHub.loadHubCards(true); } else if (typeof loadClusterInstances === 'function') { loadClusterInstances(); }" style="padding: 7px 14px; font-size: 0.82rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span data-i18n="hub.refresh">Actualizar</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm tone-success" onclick="startAllCluster()">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <span>Iniciar Todo</span>
+      <button type="button" class="btn btn-outline" onclick="syncClusterRatesModal()" style="padding: 7px 14px; font-size: 0.82rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+        <span data-i18n="hub.sync_rates">Sincronizar Tasas</span>
       </button>
-      <button type="button" class="btn btn-outline btn-sm tone-danger" onclick="stopAllCluster()">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
-        <span>Detener Todo</span>
+      <button type="button" class="btn btn-secondary" onclick="startAllCluster()" style="padding: 7px 14px; font-size: 0.82rem; color: var(--status-online); border-color: rgba(60, 163, 116, 0.4);">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span data-i18n="hub.start_all">Iniciar Todo</span>
       </button>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openAddInstanceModal()">
-        {{ icon("plus", 14) }}
-        <span>Nuevo Mapa</span>
+      <button type="button" class="btn btn-outline" onclick="stopAllCluster()" style="padding: 7px 14px; font-size: 0.82rem; color: var(--status-offline); border-color: rgba(248, 81, 73, 0.4);">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+        <span data-i18n="hub.stop_all">Detener Todo</span>
+      </button>
+      <button type="button" class="btn btn-primary" onclick="openAddInstanceModal()" style="padding: 7px 16px; font-size: 0.82rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span data-i18n="hub.new_map">Nuevo Mapa</span>
       </button>
     </div>
   </div>
 
-  <!-- Resumen de Métricas del Clúster (Subcards) -->
-  <div class="setting-grid mb-lg">
-    <div class="subcard subcard-summary">
-      <div class="icon-box-lg tone-info">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+  <!-- Resumen Rápido del Clúster (KPIs) -->
+  <div class="hub-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px;">
+    <div class="card" style="padding: 14px 18px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px;">
+      <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(56, 139, 253, 0.14); border: 1px solid rgba(56, 139, 253, 0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
       </div>
-      <div>
-        <div class="summary-kicker">Cluster ID</div>
-        <div id="cluster-summary-id" class="summary-val text-info mono">ArkCluster</div>
-      </div>
-    </div>
-
-    <div class="subcard subcard-summary">
-      <div class="icon-box-lg tone-success">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-      </div>
-      <div>
-        <div class="summary-kicker">Nodos Activos</div>
-        <div id="cluster-summary-nodes" class="summary-val">1 / 1 Online</div>
+      <div style="min-width: 0;">
+        <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;" data-i18n="hub.kpi_cluster_id">Cluster ID</div>
+        <div id="cluster-summary-id" style="font-size: 1.02rem; font-weight: 700; color: var(--accent-info); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">ArkCluster</div>
       </div>
     </div>
 
-    <div class="subcard subcard-summary">
-      <div class="icon-box-lg tone-warning">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    <div class="card" style="padding: 14px 18px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px;">
+      <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(60, 163, 116, 0.14); border: 1px solid rgba(60, 163, 116, 0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--status-online)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
       </div>
       <div>
-        <div class="summary-kicker">Obeliscos (En Nube)</div>
-        <div id="cluster-summary-tributes" class="summary-val text-warning">0 elementos</div>
+        <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;" data-i18n="hub.kpi_active_nodes">Nodos Activos</div>
+        <div id="cluster-summary-nodes" style="font-size: 1.02rem; font-weight: 700; color: var(--text-main);">0 / 0 Online</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding: 14px 18px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px;">
+      <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(110, 168, 216, 0.14); border: 1px solid rgba(110, 168, 216, 0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </div>
+      <div>
+        <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;" data-i18n="hub.kpi_online_players">Jugadores Online</div>
+        <div id="cluster-summary-players" style="font-size: 1.02rem; font-weight: 700; color: var(--text-main);">0 online</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding: 14px 18px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px;">
+      <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(139, 92, 246, 0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+      </div>
+      <div>
+        <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;" data-i18n="hub.kpi_cluster_ram">RAM Clúster</div>
+        <div id="cluster-summary-ram" style="font-size: 1.02rem; font-weight: 700; color: var(--text-main);">0.00 GB</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding: 14px 18px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; align-items: center; gap: 12px;">
+      <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(210, 153, 34, 0.14); border: 1px solid rgba(210, 153, 34, 0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--status-starting)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <div>
+        <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;" data-i18n="hub.kpi_obelisks">Obeliscos (En Nube)</div>
+        <div id="cluster-summary-tributes" style="font-size: 1.02rem; font-weight: 700; color: #e3b341;">0 elementos</div>
       </div>
     </div>
   </div>
 
-  <!-- Nodos del Clúster -->
-  <div class="section-subbar">
-    <h3 class="section-heading-sub">
-      {{ icon("hard-drive", 18) }}
-      <span>Mapas y Servidores Vinculados</span>
+  <!-- Grid de Tarjetas de Mapas (Hub View) -->
+  <div style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+    <h3 style="font-size: 1.02rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+      <span data-i18n="hub.maps_section">Mapas y Servidores Vinculados</span>
     </h3>
+    <span id="hub-last-updated" style="font-size: 0.75rem; color: var(--text-dim);"></span>
   </div>
 
-  <div id="cluster-instances-grid" class="cluster-nodes-grid">
-    <!-- Renderizado dinámicamente vía app.js -->
-    <div class="table-empty grid-full">Cargando nodos del clúster...</div>
+  <div id="cluster-instances-grid" class="hub-servers-grid" style="margin-bottom: 32px;">
+    <!-- Renderizado dinámicamente por hub.js (con fallback compatible con app.js) -->
+    <div style="text-align: center; padding: 30px; color: var(--text-dim); grid-column: 1 / -1;" data-i18n="hub.loading_cards">Cargando tarjetas de mapas del clúster...</div>
   </div>
 
   <!-- Explorador de Datos de Obeliscos / Tributos del Clúster -->
-  <div class="section-divider">
-    <div class="section-subbar">
+  <div style="border-top: 1px solid var(--border-color); padding-top: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 12px;">
       <div>
-        <h3 class="section-heading-sub">
-          {{ icon("package", 18, "text-warning") }}
-          <span>Explorador de Datos en Obeliscos (/clusters)</span>
+        <h3 style="font-size: 1.02rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#e3b341" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span data-i18n="hub.obelisks_title">Explorador de Datos en Obeliscos (/clusters)</span>
         </h3>
-        <p class="tab-subtitle">
+        <p style="margin: 4px 0 0 0; color: var(--text-dim); font-size: 0.82rem;" data-i18n="hub.obelisks_subtitle">
           Supervivientes, dinosaurios y tributos actualmente subidos a las terminales y disponibles para transferir entre mapas.
         </p>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="loadClusterTributes()">
-        {{ icon("refresh-cw", 13) }}
-        <span>Refrescar Datos</span>
+      <button type="button" class="btn btn-secondary" onclick="loadClusterTributes()" style="padding: 6px 14px; font-size: 0.8rem;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span data-i18n="hub.obelisks_refresh">Refrescar Datos</span>
       </button>
     </div>
 
-    <div class="table-container table-wrap-scroll">
+    <div class="table-container" style="max-height: 360px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px;">
       <table class="data-table">
         <thead>
           <tr>
-            <th>Archivo</th>
-            <th>Tipo de Objeto</th>
-            <th>SteamID Propietario</th>
-            <th>Tamaño</th>
-            <th>Fecha de Subida</th>
-            <th class="th-right">Acciones</th>
+            <th data-i18n="hub.col_file">Archivo</th>
+            <th data-i18n="hub.col_type">Tipo de Objeto</th>
+            <th data-i18n="hub.col_owner">SteamID Propietario</th>
+            <th data-i18n="hub.col_size">Tamaño</th>
+            <th data-i18n="hub.col_uploaded">Fecha de Subida</th>
+            <th style="text-align: right;" data-i18n="hub.col_actions">Acciones</th>
           </tr>
         </thead>
         <tbody id="cluster-tributes-tbody">
           <tr>
-            <td colspan="6" class="table-empty">
+            <td colspan="6" style="text-align: center; color: var(--text-dim); padding: 24px;" data-i18n="hub.obelisks_empty">
               No hay transferencias pendientes en la nube de los obeliscos.
             </td>
           </tr>
@@ -119,75 +143,4 @@
   </div>
 </div>
 
-<!-- Modal para Crear Nuevo Mapa en el Clúster -->
-<div class="modal-backdrop modal-dialog-backdrop" id="modal-add-instance" style="display: none;">
-  <div class="modal-box modal-dialog-box modal-box-md">
-    <div class="modal-header">
-      <div class="modal-title-row">
-        <div class="icon-box-md tone-info">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-        </div>
-        <h3 class="card-title-sm">Agregar Mapa al Clúster</h3>
-      </div>
-      <button class="action-icon-btn" type="button" onclick="closeAddInstanceModal()" aria-label="Cerrar">
-        {{ icon("x", 14) }}
-      </button>
-    </div>
-
-    <div class="modal-body">
-      <div class="form-group">
-        <label class="form-label" for="add-inst-name">Nombre Identificativo:</label>
-        <input type="text" id="add-inst-name" class="form-input" placeholder="ej: Scorched Earth">
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="add-inst-map">Mapa Oficial:</label>
-        <select id="add-inst-map" class="form-select" onchange="onMapSelectionChange(this.value)">
-          <!-- Poblado por app.js -->
-        </select>
-      </div>
-
-      <div class="setting-grid-2 mb-sm">
-        <div class="form-group mb-0">
-          <label class="form-label" for="add-inst-port">Puerto Juego (UDP):</label>
-          <input type="number" id="add-inst-port" class="form-input" value="7779">
-        </div>
-        <div class="form-group mb-0">
-          <label class="form-label" for="add-inst-query">Puerto Query (UDP):</label>
-          <input type="number" id="add-inst-query" class="form-input" value="27016">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="add-inst-players">Límite Máximo de Supervivientes:</label>
-        <input type="number" id="add-inst-players" class="form-input" value="20">
-      </div>
-
-      <div class="setting-grid-2 mb-sm">
-        <div class="form-group mb-0">
-          <div class="field-label-row">
-            <label class="form-label" for="add-inst-rcon">Puerto RCON (Interno):</label>
-            <span class="badge-xs tone-info">Automático</span>
-          </div>
-          <input type="number" id="add-inst-rcon" class="form-input form-input-readonly" value="27021" readonly tabindex="-1">
-        </div>
-        <div class="form-group mb-0">
-          <div class="field-label-row">
-            <label class="form-label" for="add-inst-altsave">Carpeta (AltSaveDir):</label>
-            <span class="badge-xs tone-success">Automática</span>
-          </div>
-          <input type="text" id="add-inst-altsave" class="form-input form-input-readonly" placeholder="ej: ScorchedEarth" readonly tabindex="-1">
-        </div>
-      </div>
-      <small class="field-help field-help-inline">
-        {{ icon("info", 14) }}
-        <span>El puerto RCON interno (127.0.0.1) y la contraseña de administrador son gestionados automáticamente por el panel para la consola y comandos de este mapa.</span>
-      </small>
-    </div>
-
-    <div class="modal-footer modal-footer-end">
-      <button type="button" class="btn btn-outline" onclick="closeAddInstanceModal()">Cancelar</button>
-      <button type="button" class="btn btn-primary" onclick="submitNewInstance()">Crear Servidor</button>
-    </div>
-  </div>
-</div>
+    <!-- El modal #modal-add-instance se aloja en components/modals.html para poder abrirlo desde cualquier pestaña (Servidores, Monitor, Notificaciones). -->

@@ -1,115 +1,135 @@
 import os
-import socket
-import ipaddress
 import httpx
 import logging
-from urllib.parse import urlparse
 from datetime import datetime, timezone
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, Tuple
 
 from app.config import settings
 
 logger = logging.getLogger("arkserver.webhooks")
 
-SECRET_MASK = "••••••••"
+_WEBHOOK_SECRET_PARTS: Tuple[str, ...] = ("secret", "token", "password", "api_key", "webhook_url")
 
 
-def is_safe_webhook_url(url: str) -> bool:
-    """Valida una URL de Webhook previniendo ataques SSRF hacia redes internas, loopback o link-local."""
-    if not url or not isinstance(url, str):
-        return False
-    try:
-        parsed = urlparse(url.strip())
-        if parsed.scheme not in ("https", "http"):
-            return False
-        hostname = parsed.hostname
-        if not hostname:
-            return False
-
-        lower_host = hostname.lower()
-        if lower_host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or lower_host.endswith(".local") or lower_host.endswith(".internal"):
-            return False
-
-        # Si el hostname ya es un literal IP, validarlo directamente
-        try:
-            ip_literal = ipaddress.ip_address(hostname)
-            if (
-                ip_literal.is_private
-                or ip_literal.is_loopback
-                or ip_literal.is_link_local
-                or ip_literal.is_multicast
-                or ip_literal.is_reserved
-                or ip_literal.is_unspecified
-            ):
-                return False
-            return True
-        except ValueError:
-            pass
-
-        # Resolver DNS y verificar todas las direcciones IP asociadas
-        addr_info = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
-        if not addr_info:
-            return False
-
-        for entry in addr_info:
-            sockaddr = entry[4]
-            ip_str = sockaddr[0]
-            ip_obj = ipaddress.ip_address(ip_str)
-            if (
-                ip_obj.is_private
-                or ip_obj.is_loopback
-                or ip_obj.is_link_local
-                or ip_obj.is_multicast
-                or ip_obj.is_reserved
-                or ip_obj.is_unspecified
-            ):
-                return False
-
-        return True
-    except Exception:
-        return False
-
-
-def mask_webhook_url(url: str) -> str:
-    """Enmascara el token secreto de una URL de Webhook para no exponerlo en texto plano por API."""
-    if not url or not url.strip():
-        return ""
-    clean = url.strip()
-    try:
-        parsed = urlparse(clean)
-        parts = [p for p in parsed.path.split("/") if p]
-        if len(parts) >= 2:
-            # Conservar primeros 4 caracteres del último segmento si es largo
-            secret = parts[-1]
-            masked_secret = (secret[:4] + "••••••••••••") if len(secret) > 8 else "••••••••••••"
-            parts[-1] = masked_secret
-            new_path = "/" + "/".join(parts)
-            return f"{parsed.scheme}://{parsed.netloc}{new_path}"
-    except Exception:
-        pass
-    if len(clean) > 16:
-        return clean[:12] + "••••••••••••"
-    return "••••••••••••"
+def _is_webhook_secret_key(key: str) -> bool:
+    low = str(key or "").strip().lower()
+    return any(part in low for part in _WEBHOOK_SECRET_PARTS)
 
 
 class WebhookManager:
-    """
-    Envía notificaciones enriquecidas con embeds a Discord para todos los eventos de ARK,
-    con soporte bilingüe (español e inglés), validación anti-SSRF y filtro granular de eventos.
-    """
-    def __init__(self):
-        self.client = httpx.AsyncClient(timeout=6.0, follow_redirects=False)
+    """Envía embeds a Discord (ES/EN) con filtro de eventos y persistencia SQLite cifrada."""
+    def __init__(self, instance_id: str = "main"):
+        self.instance_id: str = str(instance_id or "main")
+        self.client = httpx.AsyncClient(timeout=6.0)
 
-    # Alias estático para pruebas y llamadas directas
-    _is_safe_url = staticmethod(is_safe_webhook_url)
+    def _get_db_if_ready(self) -> Optional[Any]:
+        try:
+            from app.core.database import db
+        except Exception:
+            return None
+        if db._initialized or db.db_path.exists():
+            return db
+        return None
 
-    def _get_lang(self) -> str:
-        return (settings.runtime_config.get("discord_language") or os.getenv("DISCORD_LANGUAGE", "es")).lower()
+    def _ensure_instance_exists(self, db_obj: Any, instance_id: str) -> None:
+        """Garantiza la FK webhooks.instance_id -> instances(id) antes de escribir."""
+        iid = str(instance_id or "main")
+        if db_obj.get_instance(iid) is None:
+            db_obj.upsert_instance(
+                instance_id=iid,
+                name="Principal" if iid == "main" else iid,
+                map_name=settings.world,
+                alt_save_dir=settings.world,
+                server_port=settings.server_port,
+                query_port=settings.query_port,
+                rcon_port=settings.rcon_port,
+                max_players=settings.max_players,
+            )
 
-    def is_event_enabled(self, event_type: str) -> bool:
+    def get_config(self, instance_id: Optional[str] = None) -> Dict[str, Any]:
+        """Lee la configuración de webhook desde SQLite (descifrando URL/secretos enc1$), con fallback seguro."""
+        iid = str(instance_id or self.instance_id)
+        db_obj = self._get_db_if_ready()
+        if db_obj is not None:
+            try:
+                stored = db_obj.get_webhook(iid)
+                if isinstance(stored, dict):
+                    from app.core.database import ENC_PREFIX
+
+                    result = dict(stored)
+                    for key, val in list(result.items()):
+                        if isinstance(val, str) and val.startswith(ENC_PREFIX):
+                            result[key] = db_obj.decrypt_value(val)
+                    result.setdefault("instance_id", iid)
+                    result.setdefault("url", "")
+                    result.setdefault("enabled", bool(result.get("url")))
+                    result.setdefault("language", "es")
+                    if not isinstance(result.get("events"), dict):
+                        result["events"] = {}
+                    return result
+            except Exception as exc:
+                logger.debug(f"Error leyendo webhook desde SQLite: {exc}")
+
+        # Fallback seguro a runtime_config / variables de entorno
+        fallback_url = (
+            settings.runtime_config.get("discord_webhook_url", "")
+            or os.getenv("DISCORD_WEBHOOK_URL", "")
+        )
+        fallback_lang = (
+            settings.runtime_config.get("discord_language")
+            or os.getenv("DISCORD_LANGUAGE", "es")
+        ).lower()
+        fallback_events = settings.runtime_config.get("discord_events")
+        return {
+            "instance_id": iid,
+            "url": str(fallback_url or ""),
+            "enabled": bool(fallback_url),
+            "language": fallback_lang,
+            "events": dict(fallback_events) if isinstance(fallback_events, dict) else {},
+        }
+
+    def save_config(self, config: Dict[str, Any], instance_id: Optional[str] = None) -> Dict[str, Any]:
+        """Persiste la configuración de webhook en SQLite cifrando URL y secretos con enc1$."""
+        iid = str(instance_id or self.instance_id)
+        from app.core.database import db
+
+        self._ensure_instance_exists(db, iid)
+
+        payload: Dict[str, Any] = {}
+        raw_url = str(config.get("url") or config.get("discord_webhook_url") or "").strip()
+        payload["url"] = raw_url
+        payload["enabled"] = bool(config.get("enabled", bool(raw_url)))
+        payload["language"] = str(config.get("language") or config.get("discord_language") or "es").strip().lower()
+        events = config.get("events") if "events" in config else config.get("discord_events")
+        payload["events"] = dict(events) if isinstance(events, dict) else {}
+
+        for key, val in config.items():
+            if key in ("url", "discord_webhook_url", "enabled", "language", "discord_language", "events", "discord_events", "instance_id"):
+                continue
+            if _is_webhook_secret_key(key) and isinstance(val, str) and val.strip():
+                payload[key] = db.encrypt_value(val)
+            else:
+                payload[key] = val
+
+        db.save_webhook(iid, payload)
+        return self.get_config(iid)
+
+    def delete_config(self, instance_id: Optional[str] = None) -> bool:
+        """Elimina la configuración de webhook de una instancia en SQLite."""
+        iid = str(instance_id or self.instance_id)
+        from app.core.database import db
+        return db.delete_webhook(iid)
+
+    def _get_lang(self, instance_id: Optional[str] = None) -> str:
+        cfg = self.get_config(instance_id)
+        return str(cfg.get("language") or os.getenv("DISCORD_LANGUAGE", "es")).lower()
+
+    def is_event_enabled(self, event_type: str, instance_id: Optional[str] = None) -> bool:
         """Comprueba si el usuario tiene habilitado este tipo de notificación en el panel."""
-        events = settings.runtime_config.get("discord_events")
-        if events is None:
+        cfg = self.get_config(instance_id)
+        events = cfg.get("events")
+        if not isinstance(events, dict) or not events:
+            # Valores por defecto
             return True
 
         mapping = {
@@ -120,7 +140,6 @@ class WebhookManager:
             "BACKUP_OK": "backup",
             "BACKUP_FAIL": "backup",
             "RESTART": "restart",
-            "MEMORY_GUARD": "restart",
             "WILD_DINOS_WIPED": "dino_wipe",
             "RESTORE_OK": "backup",
             "PLAYER_JOIN": "players",
@@ -136,26 +155,18 @@ class WebhookManager:
         self,
         event_type: str,
         custom_description: Optional[str] = None,
-        override_url: Optional[str] = None,
-        override_lang: Optional[str] = None,
+        instance_id: Optional[str] = None,
     ) -> bool:
-        webhook_url = (
-            override_url
-            if override_url is not None
-            else (settings.runtime_config.get("discord_webhook_url", "") or os.getenv("DISCORD_WEBHOOK_URL", ""))
-        ).strip()
-        if not webhook_url:
+        cfg = self.get_config(instance_id)
+        webhook_url = str(cfg.get("url") or "").strip() or os.getenv("DISCORD_WEBHOOK_URL", "")
+        if not webhook_url or not cfg.get("enabled", True):
             return False
 
-        if not is_safe_webhook_url(webhook_url):
-            logger.warning("URL de Webhook bloqueada por validación de seguridad Anti-SSRF.")
-            return False
-
-        if not self.is_event_enabled(event_type):
+        if not self.is_event_enabled(event_type, instance_id=instance_id):
             logger.debug(f"Notificación de Discord para evento {event_type} deshabilitada por configuración del usuario.")
             return True
 
-        lang = (override_lang or self._get_lang()).lower()
+        lang = self._get_lang(instance_id=instance_id)
         color = 3447003
         title = "ℹ️ Notificación de ARK"
         status_text = "🟢 Online"
@@ -195,11 +206,6 @@ class WebhookManager:
             status_text = "🔄 Reiniciando / Restarting"
             title = "🔄 Server Restart Sequence" if lang == "en" else "🔄 Secuencia de Reinicio Programado"
             desc = custom_description or ("Server restart sequence initiated with in-game warnings." if lang == "en" else "Secuencia de reinicio iniciada con avisos in-game.")
-        elif event_type == "MEMORY_GUARD":
-            color = 15158332  # Red (#E74C3C)
-            status_text = "⚠️ Memoria Crítica / High RAM"
-            title = "⚠️ Anti-OOM Memory Protection" if lang == "en" else "⚠️ Protección Anti-OOM de Memoria"
-            desc = custom_description or ("Critical RAM usage detected. World saved and preventive restart initiated to avoid OOM crash." if lang == "en" else "Uso crítico de RAM detectado. Mundo guardado y reinicio preventivo iniciado para evitar caída OOM.")
         elif event_type == "WILD_DINOS_WIPED":
             color = 15105570  # Orange (#E67E22)
             status_text = "🦕 Dino Wipe"
@@ -275,6 +281,8 @@ class WebhookManager:
         msg = f"Backup failed: {error}" if lang == "en" else f"Error al generar respaldo: {error}"
         await self.send_discord_embed("BACKUP_FAIL", msg)
 
+    notify_backup_failed = notify_backup_fail
+
     async def notify_restore(self, filename: str):
         lang = self._get_lang()
         msg = f"Server save successfully restored from `{filename}`." if lang == "en" else f"Servidor de ARK restaurado exitosamente desde `{filename}`."
@@ -290,18 +298,7 @@ class WebhookManager:
         msg = f"Scheduled restart (every {interval_hours}h) initiated. 5 minutes in-game warning countdown." if lang == "en" else f"Reinicio periódico (cada {interval_hours}h) iniciado. Cuenta atrás de 5 minutos con avisos in-game."
         await self.send_discord_embed("RESTART", msg)
 
-    async def notify_memory_guard(self, ram_pct: float, threshold_pct: int, immediate: bool = False):
-        lang = self._get_lang()
-        if lang == "en":
-            action = "immediate preventive restart (0 players online)" if immediate else "2-minute preventive restart countdown"
-            msg = f"Sustained RAM usage at `{ram_pct:.1f}%` (threshold `{threshold_pct}%`). Executed `SaveWorld` and {action}."
-        else:
-            action = "reinicio preventivo inmediato (0 jugadores online)" if immediate else "cuenta regresiva preventiva de 2 minutos"
-            msg = f"Uso sostenido de RAM en `{ram_pct:.1f}%` (umbral `{threshold_pct}%`). Se ejecutó `SaveWorld` y {action}."
-        await self.send_discord_embed("MEMORY_GUARD", msg)
-
     async def notify_dino_wipe(self):
         await self.send_discord_embed("WILD_DINOS_WIPED")
-
 
 webhook_manager = WebhookManager()

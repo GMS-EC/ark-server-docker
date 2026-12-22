@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-21
+
+### Added
+- **Multi-User RBAC System**:
+  - SQLite-backed `roles`, `users`, and `instance_members` tables (11 tables total) with PBKDF2-HMAC-SHA256 password hashing (260,000 iterations), anti-lockout protection for the last active owner, and `v2.*` session tokens with `token_version` invalidation.
+  - 5 built-in system roles (`owner`, `admin`, `operator`, `moderator`, `viewer`), 13 granular permissions, custom role CRUD, per-map instance scoping (`*` or specific cluster nodes), and per-user permission overrides.
+  - Default-deny ASGI `RbacMiddleware` (HTTP + WebSocket `/ws/console` close code `1008`) and cluster instance filtering for non-owner users.
+  - Dedicated **Users, Roles & Permissions** web tab (`tabs/users.html`, `users.js`) with dynamic RBAC menu visibility, automatic safe instance switching, UI anti-escalation guards, and self-service password rotation.
+- **Dual Hub ↔ Server Workbench & Modular Frontend (Phase A)**:
+  - Mineral Slate & Moss redesign (`redesign.css`), dual navigation shell (`header.html`, `banner.html`, `modals.html`), SSR initial JSON hydration, and multi-map Cluster Hub (`hub.js`).
+  - Full `ES` / `EN` internationalization system (`i18n.js`, `i18n-core.js`, `i18n-tabs.js`) with header language toggle.
+  - Dedicated **Audit Logs** tab (`logs.html`, `logs.js`, `app/routers/activity.py`) with category filters, search, auto-refresh, and JSON export.
+  - Modularized JavaScript architecture (`console.js` with RCON `Tab`/`Shift+Tab` autocomplete, `metrics.js`, `players.js`, `tasks.js`, `backups.js`, `webhooks.js`, `mods.js`, `settings.js`, `installer.js`, `files.js`, `users.js`).
+- **SQLite WAL Persistence & Encryption at Rest**:
+  - Unified SQLite WAL engine (`app/core/database.py`) with automatic idempotent JSON migration + pre-migration backups (`json_migration_backup_<ts>/`), `enc1$` secret encryption at rest, persistent token revocation, and consistent SQLite backup download (`GET /api/system/db/backup`).
+- **Per-Instance Context Isolation, Crash-Loop Protection & Log Diagnostics**:
+  - `ContextVar` instance isolation (`instance_context.py`, `InstanceContextMiddleware`, `X-Ark-Instance` auto-injection in `fetch`/`XHR`) and unified `instance_registry.py` preserving shared `/clusters` and isolated `AltSaveDir`.
+  - Configurable crash-loop protection (`crash_max_retries`, `crash_window_seconds`, `crash_restart_delay_seconds`) with persistent dismissible alerts (`instance_alerts`) and Discord notifications.
+  - Automatic `ShooterGame.log` crash diagnostic engine (`diagnostic_manager.py`, `GET /api/diagnostics/latest`) detecting OOM, corrupt/missing mods, port conflicts, and save/map corruption.
+- **Chunked Uploads, Background File Jobs & Pre/Post RCON Commands**:
+  - 4 MB idempotent chunked file uploads with retries, speed/ETA progress widget, background `unzip`/`compress`/`bulk-compress` jobs, and on-the-fly folder `.zip` downloads while preserving ZipSlip/ZipBomb/symlink guards.
+  - Configurable `pre_command`, `pre_command_delay_seconds` (`0–3600s`), and `post_command` RCON hooks for scheduled tasks and automatic backups.
+- **New SVG Brand Identity**: Replaced the app logo and favicon across `base.html`, `header.html`, `login.html`, `footer.html`, `manifest.json`, and `sw.js` with `/static/img/logo-ark.svg`.
+- **MFA (2FA TOTP), Recovery Codes, Passkeys (WebAuthn) & Active Sessions**: Added `app/core/mfa.py` and `app/routers/account.py` supporting RFC 6238 TOTP with anti-replay (`totp_last_step`), offline SVG QR codes, HMAC-hashed one-time recovery codes, WebAuthn/Passkey registration and login, active session tracking/revocation (`user_sessions`, `user_passkeys`), and a **"Clear closed"** action (`POST /api/auth/sessions/clear-revoked`) with bounded scroll in the account modal.
+- **Admin Notifications & Email Delivery**: Added `app/core/admin_notifications.py`, `app/core/mailer.py`, `app/routers/notifications.py`, `web/templates/tabs/notifications.html`, and `web/static/js/notifications.js`.
+- **Live System Monitor Tab & Cluster Guide**: Added `web/templates/tabs/monitor.html`, `web/static/js/monitor.js`, and `Documents/cluster-guide.md`.
+
+### Changed
+- **Service Worker Cache**: Updated `sw.js` (`ark-manager-cache-v2.3.1`) to cache all modular frontend assets and the new SVG logo.
+- **Docker Compose Environment Interpolation**: Updated `docker-compose.yml` and `docker-compose.cluster.yml` to interpolate `PANEL_USER`, `PANEL_PASSWORD`, `PUID`, `PGID`, `TZ`, and `SECRET_KEY` from `.env` instead of hardcoded defaults.
+- **Refreshed Login UI (`login.html`)**: Adopted the 3-obelisk ARK top accent stripe, left-aligned layout, left-bordered error alert, improved accessibility (`:focus-visible`, `aria-label`, `aria-pressed`), refined Passkey section with divider and loading state, and enhanced 2FA step header with user badge and loading feedback.
+- **Quieter Uvicorn Access Logs**: Added `_QuietAccessLogFilter` in `app/main.py` to suppress repetitive `200`/`304` `GET` access logs for polling, healthcheck, and static endpoints while keeping all errors and mutating requests visible.
+
+### Security
+- **Fail-Closed Auth & Bounded Rate-Limit Tracker**: Restored fail-closed empty `PANEL_PASSWORD` handling (`is_auth_bypassed()` opt-in via `ALLOW_EMPTY_PASSWORD=true`) and added pruning + size cap (`MAX_IP_TRACKER_ENTRIES = 1000`) to `_ip_security_tracker` in `app/core/security.py`.
+- **Trusted Proxy IP & Per-User 2FA Rate Limiting**: Added `get_trusted_client_ip()` (only trusting `X-Forwarded-For` when `TRUST_PROXY_HEADERS=true`) across `app/main.py` and `app/routers/account.py`, plus per-user `mfa_uid:<id>` rate limiting on `POST /api/auth/login/2fa`.
+- **HTTPS Cookie Flag & Security Headers**: Added `secure=is_https_request(request)` on session cookies in `app/main.py` and `app/routers/account.py`, and restored `Permissions-Policy`, `Content-Security-Policy`, and HTTPS-only `Strict-Transport-Security` headers in `SecurityHeadersMiddleware`.
+- **Passkey User Enumeration Prevention**: Switched `POST /api/auth/passkeys/login/options` to discoverable credentials (`allow_credentials=None`) so it no longer exposes registered `credential_id` values per username.
+
+### Fixed
+- **`.env` Loading in Local Execution**: Added stdlib `.env` file loading in `app/config.py` (without overriding existing OS/Docker environment variables) so local runs honor `.env` credentials and `SECRET_KEY`.
+- **Password Minimum Length Alignment**: Aligned frontend password validation (`minlength="8"`) in `users.html` and `users.js` with the backend RBAC minimum (`8` characters).
+- **Global Monitor Empty-State Bug & Error Separation**: Renamed shadowed `tr` variable in `renderServersTable()` (`monitor.js`) that caused `TypeError: tr is not a function` when no servers existed, and separated `fetch()` network errors from JSON/render errors with `console.error` diagnostics.
+- **RBAC Auth-Bypass Consistency**: Aligned `rbac_manager.resolve_request_actor()` with `is_auth_bypassed()` so empty-password fallback strictly requires `ALLOW_EMPTY_PASSWORD=true`.
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

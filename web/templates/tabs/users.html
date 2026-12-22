@@ -1,0 +1,272 @@
+<!-- TAB: USUARIOS, ROLES Y PERMISOS (RBAC) -->
+<div class="card users-panel" id="users-rbac-panel" style="padding: 24px 28px; margin-bottom: 24px;">
+  <!-- Cabecera -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span data-i18n="users.title">Usuarios, Roles y Permisos</span>
+      </h2>
+      <p style="margin: 6px 0 0 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5;" data-i18n="users.subtitle">
+        Control de acceso basado en roles (RBAC), alcance por mapa y permisos personalizados por usuario.
+      </p>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <button type="button" class="btn btn-outline" id="btn-users-refresh" style="padding: 7px 14px; font-size: 0.82rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span data-i18n="common.refresh">Actualizar</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Sub-navegación interna -->
+  <div id="users-subtabs-bar" role="tablist" aria-label="Secciones de acceso" data-i18n-aria-label="users.subtabs_aria" style="display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+    <button type="button" class="btn btn-secondary" id="users-subtab-btn-users" data-users-subtab="users" role="tab" aria-selected="true" data-i18n="users.subtab_users" style="padding: 7px 14px; font-size: 0.84rem; border-color: var(--accent-primary); background: rgba(60, 163, 116, 0.16); color: var(--text-main);">
+      Usuarios
+    </button>
+    <button type="button" class="btn btn-outline" id="users-subtab-btn-roles" data-users-subtab="roles" role="tab" aria-selected="false" data-i18n="users.subtab_roles" style="padding: 7px 14px; font-size: 0.84rem;">
+      Roles y Permisos
+    </button>
+  </div>
+
+  <!-- Sub-sección 1: Usuarios -->
+  <div id="users-section-users">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
+      <div style="font-size: 0.85rem; color: var(--text-muted);" id="users-summary-count">0 usuarios</div>
+      <button type="button" class="btn btn-primary" id="btn-create-user" data-i18n="users.create_user" style="padding: 7px 14px; font-size: 0.84rem;">
+        + Nuevo Usuario
+      </button>
+    </div>
+
+    <div id="users-error-box" style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.84rem; white-space: pre-line;"></div>
+
+    <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input);">
+      <table id="users-table" style="width: 100%; border-collapse: collapse; min-width: 780px; font-size: 0.84rem;">
+        <thead>
+          <tr style="background: var(--bg-subtle); border-bottom: 1px solid var(--border-color); text-align: left;">
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="users.col_username">Usuario</th>
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="users.col_display_name">Nombre visible</th>
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="users.col_role">Rol</th>
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="users.col_status">Estado</th>
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="users.col_scope">Alcance</th>
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="users.col_permissions">Permisos</th>
+            <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; text-align: right;" data-i18n="users.col_actions">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="users-table-body">
+          <tr>
+            <td colspan="7" style="padding: 24px; text-align: center; color: var(--text-dim);" data-i18n="users.loading_users">Cargando usuarios...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Sub-sección 2: Roles y Permisos -->
+  <div id="users-section-roles" style="display: none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
+      <div style="font-size: 0.85rem; color: var(--text-muted);" id="roles-summary-count">0 roles</div>
+      <button type="button" class="btn btn-primary" id="btn-create-role" data-i18n="users.create_role" style="padding: 7px 14px; font-size: 0.84rem;">
+        + Nuevo Rol
+      </button>
+    </div>
+
+    <div id="roles-error-box" style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.84rem; white-space: pre-line;"></div>
+
+    <div id="roles-list-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;">
+      <div style="padding: 24px; text-align: center; color: var(--text-dim); border: 1px dashed var(--border-color); border-radius: var(--radius-md);" data-i18n="users.loading_roles">Cargando roles...</div>
+    </div>
+  </div>
+
+  <!-- Tarjeta compacta de cambio de contraseña propia -->
+  <div id="my-password-section" style="margin-top: 24px; padding: 18px 20px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-subtle);">
+    <h3 style="margin: 0 0 6px 0; font-size: 1rem; font-weight: 600; color: var(--text-main);" data-i18n="users.my_pwd_title">Cambiar mi contraseña</h3>
+    <p style="margin: 0 0 14px 0; font-size: 0.82rem; color: var(--text-muted);" data-i18n="users.my_pwd_desc">
+      Actualiza tu contraseña actual. Al cambiarla, se cerrarán tus sesiones activas anteriores.
+    </p>
+    <div id="my-pwd-error" style="display: none; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.82rem; white-space: pre-line;"></div>
+    <form id="my-pwd-form" autocomplete="off" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label for="my-pwd-current" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.my_pwd_current">Contraseña actual</label>
+        <input type="password" id="my-pwd-current" class="form-input" autocomplete="current-password" required style="width: 100%; box-sizing: border-box;">
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label for="my-pwd-new" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.my_pwd_new">Nueva contraseña</label>
+        <input type="password" id="my-pwd-new" class="form-input" autocomplete="new-password" minlength="8" required style="width: 100%; box-sizing: border-box;">
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label for="my-pwd-confirm" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.my_pwd_confirm">Confirmar nueva contraseña</label>
+        <input type="password" id="my-pwd-confirm" class="form-input" autocomplete="new-password" minlength="8" required style="width: 100%; box-sizing: border-box;">
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary" id="my-pwd-submit" data-i18n="users.my_pwd_submit" style="width: 100%; padding: 8px 14px; font-size: 0.84rem;">
+          Actualizar contraseña
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Crear / Editar Usuario -->
+<div class="modal-backdrop modal-dialog-backdrop" id="modal-user-form" style="display: none; z-index: 2100;">
+  <div class="modal-box modal-dialog-box" style="max-width: 660px; max-height: 90vh; display: flex; flex-direction: column;">
+    <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+      <h3 id="user-form-title" style="margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--text-main);" data-i18n="users.modal_user_new">Nuevo Usuario</h3>
+      <button type="button" class="action-icon-btn" id="btn-user-form-close" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="user-form" autocomplete="off" style="display: flex; flex-direction: column; min-height: 0; flex: 1;">
+      <div class="modal-body" style="padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+        <input type="hidden" id="user-form-id">
+        <div id="user-form-error" style="display: none; padding: 9px 12px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.82rem; white-space: pre-line;"></div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="user-form-username" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_username">Usuario</label>
+            <input type="text" id="user-form-username" class="form-input" placeholder="ej. operador1" data-i18n-placeholder="users.form_username_placeholder" required style="width: 100%; box-sizing: border-box;">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="user-form-display-name" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_display_name">Nombre visible</label>
+            <input type="text" id="user-form-display-name" class="form-input" placeholder="ej. Operador Principal" data-i18n-placeholder="users.form_display_name_placeholder" style="width: 100%; box-sizing: border-box;">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="user-form-role" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_role">Rol base</label>
+            <select id="user-form-role" class="form-select" required style="width: 100%; box-sizing: border-box;"></select>
+          </div>
+          <div class="form-group" id="user-form-password-wrap" style="margin-bottom: 0;">
+            <label for="user-form-password" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_password">Contraseña</label>
+            <input type="password" id="user-form-password" class="form-input" autocomplete="new-password" minlength="8" style="width: 100%; box-sizing: border-box;">
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 18px; flex-wrap: wrap; align-items: center;">
+          <label style="display: inline-flex; align-items: center; gap: 7px; font-size: 0.84rem; color: var(--text-main); cursor: pointer;">
+            <input type="checkbox" id="user-form-is-active" checked style="accent-color: var(--accent-primary);">
+            <span data-i18n="users.form_active">Usuario activo</span>
+          </label>
+          <label id="user-form-is-owner-wrap" style="display: inline-flex; align-items: center; gap: 7px; font-size: 0.84rem; color: var(--status-starting); cursor: pointer;">
+            <input type="checkbox" id="user-form-is-owner" style="accent-color: var(--status-starting);">
+            <span><span data-i18n="users.form_owner_prefix">Propietario (acceso total</span> <code>*</code>)</span>
+          </label>
+        </div>
+
+        <!-- Alcance por mapas -->
+        <div style="padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input);">
+          <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin-bottom: 8px;" data-i18n="users.form_scope_title">Alcance de mapas / instancias</div>
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-main); cursor: pointer;">
+              <input type="radio" name="user-scope-mode" id="user-scope-all" value="all" checked style="accent-color: var(--accent-primary);">
+              <span><span data-i18n="users.form_scope_all_prefix">Todos los mapas (</span><code>*</code>)</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-main); cursor: pointer;">
+              <input type="radio" name="user-scope-mode" id="user-scope-specific" value="specific" style="accent-color: var(--accent-primary);">
+              <span data-i18n="users.form_scope_specific">Mapas específicos</span>
+            </label>
+          </div>
+          <div id="user-scope-instances-wrap" style="display: none; margin-top: 8px;">
+            <div id="user-scope-instances-list" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+          </div>
+        </div>
+
+        <!-- Override de permisos -->
+        <div style="padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input);">
+          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-main); cursor: pointer; margin-bottom: 8px;">
+            <input type="checkbox" id="user-form-override-toggle" style="accent-color: var(--accent-primary);">
+            <span data-i18n="users.form_override_toggle">Personalizar permisos (sobrescribir rol)</span>
+          </label>
+          <div style="font-size: 0.76rem; color: var(--text-dim); margin-bottom: 10px;">
+            <span data-i18n="users.form_override_hint_prefix">Si está desmarcado, el usuario heredará automáticamente los permisos de su rol (se envía</span> <code>permissions_override: null</code>).
+          </div>
+          <div id="user-form-permissions-list" style="display: flex; flex-direction: column; gap: 10px; opacity: 0.55;"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline" id="btn-user-form-cancel" data-i18n="modal.cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btn-user-form-submit" data-i18n="users.form_save_user">Guardar Usuario</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Cambio de Contraseña Administrativo -->
+<div class="modal-backdrop modal-dialog-backdrop" id="modal-user-password" style="display: none; z-index: 2150;">
+  <div class="modal-box modal-dialog-box" style="max-width: 440px;">
+    <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+      <h3 style="margin: 0; font-size: 1.02rem; font-weight: 600; color: var(--text-main);" data-i18n="users.modal_pwd_title">Cambiar contraseña</h3>
+      <button type="button" class="action-icon-btn" id="btn-pwd-modal-close" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="pwd-modal-form" autocomplete="off">
+      <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+        <input type="hidden" id="pwd-modal-user-id">
+        <div style="font-size: 0.84rem; color: var(--text-muted);">
+          <span data-i18n="users.modal_pwd_user_label">Usuario:</span> <strong id="pwd-modal-username" style="color: var(--text-main);"></strong>
+        </div>
+        <div id="pwd-modal-error" style="display: none; padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.82rem; white-space: pre-line;"></div>
+        <div class="form-group" id="pwd-modal-current-wrap" style="margin-bottom: 0; display: none;">
+          <label for="pwd-modal-current" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.my_pwd_current">Contraseña actual</label>
+          <input type="password" id="pwd-modal-current" class="form-input" autocomplete="current-password" style="width: 100%; box-sizing: border-box;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="pwd-modal-new" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.my_pwd_new">Nueva contraseña</label>
+          <input type="password" id="pwd-modal-new" class="form-input" autocomplete="new-password" minlength="8" required style="width: 100%; box-sizing: border-box;">
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline" id="btn-pwd-modal-cancel" data-i18n="modal.cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btn-pwd-modal-save" data-i18n="users.modal_pwd_save">Guardar Contraseña</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Crear / Editar Rol Personalizado -->
+<div class="modal-backdrop modal-dialog-backdrop" id="modal-role-form" style="display: none; z-index: 2120;">
+  <div class="modal-box modal-dialog-box" style="max-width: 620px; max-height: 90vh; display: flex; flex-direction: column;">
+    <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+      <h3 id="role-form-title" style="margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--text-main);" data-i18n="users.modal_role_new">Nuevo Rol</h3>
+      <button type="button" class="action-icon-btn" id="btn-role-form-close" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="role-form" autocomplete="off" style="display: flex; flex-direction: column; min-height: 0; flex: 1;">
+      <div class="modal-body" style="padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+        <input type="hidden" id="role-form-id-hidden">
+        <div id="role-form-error" style="display: none; padding: 9px 12px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.82rem; white-space: pre-line;"></div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="role-form-name" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_role_name">Nombre del rol</label>
+            <input type="text" id="role-form-name" class="form-input" placeholder="ej. Soporte de Mapa" data-i18n-placeholder="users.form_role_name_placeholder" required style="width: 100%; box-sizing: border-box;">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="role-form-slug" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_role_slug">Identificador (opcional)</label>
+            <input type="text" id="role-form-slug" class="form-input" placeholder="ej. map_support" data-i18n-placeholder="users.form_role_slug_placeholder" style="width: 100%; box-sizing: border-box;">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="role-form-description" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 5px;" data-i18n="users.form_role_desc">Descripción</label>
+          <input type="text" id="role-form-description" class="form-input" placeholder="Breve descripción de responsabilidades" data-i18n-placeholder="users.form_role_desc_placeholder" style="width: 100%; box-sizing: border-box;">
+        </div>
+
+        <div style="padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input);">
+          <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin-bottom: 10px;" data-i18n="users.form_role_perms">Permisos asignados</div>
+          <div id="role-form-permissions-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline" id="btn-role-form-cancel" data-i18n="modal.cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btn-role-form-submit" data-i18n="users.form_save_role">Guardar Rol</button>
+      </div>
+    </form>
+  </div>
+</div>

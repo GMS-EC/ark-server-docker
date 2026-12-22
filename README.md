@@ -3,7 +3,7 @@
 <table border="0">
   <tr>
     <td align="center" width="170" valign="middle">
-      <img src="https://raw.githubusercontent.com/GMS-EC/ark-server-docker/main/Documents/logo.png" width="150" alt="ARK Server Docker Logo">
+      <img src="web/static/img/logo-ark.svg" width="140" alt="ARK Server Docker Logo">
     </td>
     <td align="left" valign="middle">
       <h2 align="left">🦖 ARK: Survival Evolved — Dedicated Server in Docker</h2>
@@ -42,6 +42,7 @@ Para guías detalladas paso a paso sobre conexión, configuración y administrac
 - ⚙️ [**Guía de Configuración Avanzada y Edición `.ini`**](Documents/configuration-guide.md#-español) — Personalización de `.env`, rates, `GameUserSettings.ini` y `Game.ini`.
 - 🛠️ [**Guía de Administración del Servidor**](Documents/management-guide.md#-español) — Uso de `arkmanager`, notificaciones de Discord, reinicios y horarios.
 - 📦 [**Guía de Copias de Seguridad y Restauración**](Documents/backup-restore-guide.md#-español) — Backups organizados (`Saved/`), restauración en 1 clic desde el panel web y manual por SFTP (FileZilla).
+- 🌐 [**Guía de Clúster Multi-Mapa y Multi-Servidor**](Documents/cluster-guide.md#-español) — Cómo añadir mapas en el mismo servidor o conectar otro VPS/máquina vía `CLUSTER_ID` + `/clusters` compartido (NFS/SMB).
 
 ### 🌟 Principales Capacidades
 
@@ -85,18 +86,21 @@ Una vez iniciado el contenedor, abre tu navegador en **`http://localhost:8080`**
 * **Usuario por defecto:** `admin`
 * **Contraseña por defecto:** `adminpassword` *(configurable en `.env`)*
 
-#### ✨ Módulos Integrados en el Panel Web:
-1. **📊 Métricas y Rendimiento en Tiempo Real:** Monitor de CPU, memoria RAM del contenedor y del proceso ARK (`ShooterGameServer`), espacio en disco y tiempo de actividad (uptime) con gráfico histórico dinámico y optimización *Page Visibility API*.
-2. **💻 Consola en Vivo con WebSockets:** Transmisión de logs en streaming directo, barra de comandos rápidos RCON, filtro de búsqueda, descarga de logs y auditoría visual de eventos.
-3. **🌐 Red de Clúster Multi-Mapa:** Administración centralizada de hasta 12 mapas de ARK simultáneos, asignación automática de puertos, aislamiento de guardado protegido (`AltSaveDir`), sincronización de tasas en 1 clic y explorador en vivo de la nube de obeliscos (`/clusters`).
-4. **🧩 Gestor de Mods de Steam Workshop:** Catálogo visual con 1-clic para instalar mods populares (Structures Plus, Awesome Spyglass, Dino Storage v2, etc.), instalador manual por ID y actualizador de mods.
-5. **📁 Explorador y Editor de Archivos:** Navegación por carpetas del servidor y nube compartida de clúster con menú contextual (clic derecho), editor de texto con resaltado de sintaxis para `.ini`, compresión ZIP, descarga y subida protegida.
-6. **📦 Copias de Seguridad y Restauración:** Creación de respaldos en 1 clic, rotación automática (`BACKUP_MAX_COUNT`), descarga directa y restauración visual inmediata con salvaguarda preventiva automática.
-7. **👥 Gestión de Supervivientes:** Monitoreo de jugadores conectados en tiempo real con SteamID, ping y tiempo en sesión, con acciones de *Kick*, *Ban* y gestión de Lista Blanca.
-8. **⚙️ Configuración del Servidor:** Ajuste visual de multiplicadores de jugabilidad (XP, Tameo, Cosecha, Incubación, Crianza), contraseñas, modos PvE/PvP y protección BattlEye.
-9. **⏰ Tareas y Horarios Automatizados:** Programación de encendido/apagado (`SCHEDULE_START`/`SCHEDULE_STOP`) con avisos in-game, reinicios periódicos (`AUTO_RESTART_HOURS`) y repoblación de fauna (*Dino Wipe*).
-10. **🔔 Webhooks de Discord:** Alertas enriquecidas con embeds personalizables para inicio, paradas, avisos, respaldos y dino wipes.
-11. **🛡️ Seguridad Reforzada:** Protección inteligente contra fuerza bruta (máximo 5 intentos fallidos, bloqueo de 10 minutos con código 429), sesiones protegidas de 60 minutos con clave criptográfica persistente y compresión Gzip nativa.
+#### ✨ Módulos Integrados en el Panel Web (v2.3.0):
+1. **🖥️ Workbench Dual Hub ↔ Servidor (`ES`/`EN`):** Alterna entre el Hub de clúster/servidores y el panel de cada mapa con cambio de idioma en vivo (`ES`/`EN`) y nuevo logo/favicon SVG (`logo-ark.svg`).
+2. **👥 Usuarios, Roles y Permisos (RBAC):** Multi-usuario con 5 roles integrados (`owner`, `admin`, `operator`, `moderator`, `viewer`), 13 permisos granulares, roles personalizados, alcance por mapa (`*` o nodos concretos), sobrescritura de permisos y protección anti-lockout.
+3. **📊 Métricas y Watchdog Anti-OOM:** Monitor de CPU, RAM real de cgroups v1/v2 (`working-set`), RAM del proceso `ShooterGameServer`, disco y uptime, más watchdog anti-OOM con guardado y reinicio preventivo.
+4. **💻 Consola en Vivo, Autocompletado RCON y Diagnóstico:** Streaming WebSocket, autocompletado de comandos RCON con `Tab`/`Shift+Tab`, protección crash-loop con alertas persistentes y diagnóstico automático de `ShooterGame.log`.
+5. **🌐 Red de Clúster Multi-Mapa:** Inicia **vacío (0 mapas)** para que elijas qué mapa crear con **Nuevo Mapa**; soporta hasta 12 mapas vinculados con puertos automáticos, `AltSaveDir` aislado, eliminación de cualquier nodo y explorador de obeliscos (`/clusters`).
+6. **📋 Registros de Auditoría:** Pestaña dedicada con buscador, chips por categoría (`Servidor`, `Jugadores`, `Errores`, `Configuración`, `Respaldos`, `Tareas`), auto-actualización y exportación JSON.
+7. **🧩 Gestor de Mods de Steam Workshop:** Catálogo visual con presets en 1 clic (S+, Awesome Spyglass, Dino Storage v2, etc.), instalador manual por ID y actualizador.
+8. **📁 Explorador y Editor de Archivos:** Subida fragmentada idempotente de **4 MB** con progreso/velocidad/ETA, trabajos asíncronos (`unzip`/`compress`), descarga `.zip` de carpetas y editor `.ini` integrado.
+9. **📦 Copias de Seguridad y Restauración:** Creación, descarga y restauración en 1 clic con salvaguarda preventiva, más respaldo consistente de SQLite (`GET /api/system/db/backup`).
+10. **👥 Gestión de Supervivientes:** Seguimiento en vivo con SteamID, ping y tiempo online, *Kick*, *Ban* y mensajes privados.
+11. **⚙️ Configuración del Servidor:** Multiplicadores de jugabilidad, contraseñas, modos PvE/PvP, BattlEye y parámetros de protección crash-loop.
+12. **⏰ Tareas y Automatizaciones:** Power Schedule, reinicios programados, Dino Wipe y comandos **pre/post RCON con espera configurable (`0–3600s`)**.
+13. **🔔 Webhooks de Discord:** Embeds multi-idioma con prueba en vivo sin guardar y matriz de eventos.
+14. **🗄️ Persistencia SQLite WAL y Seguridad:** Base de datos `arkmanager.db` en modo `WAL` con migración automática desde JSON, cifrado en reposo `enc1$`, bloqueo tras 5 intentos fallidos (10 min) y versionado automático desde `CHANGELOG.md`.
 
 ---
 
@@ -121,31 +125,39 @@ services:
     restart: unless-stopped
     container_name: ark-server
     stop_grace_period: 30s
-    # Límite de memoria RAM del contenedor (ej: 8g, 12g, 16g).
-    # Detectado automáticamente por el panel vía Cgroups v1/v2.
-    mem_limit: 8g
+    # Límites de CPU y RAM del contenedor (configurables desde .env).
+    # Detectados automáticamente por el panel vía Cgroups v1/v2 o variables de entorno.
+    cpus: ${CPU_LIMIT:-4.0}
+    mem_limit: ${MEM_LIMIT:-8g}
     ports:
       - "8080:8080"                    # Panel Web ARK Server Manager (HTTP)
       - "7777-7800:7777-7800/udp"      # Puertos de Juego UDP (Principal + hasta 12 Mapas Clúster)
       - "27015-27035:27015-27035/udp"  # Puertos Query Steam UDP (Buscador de Servidores)
       - "27020-27035:27020-27035/tcp"  # Puertos RCON TCP (Consola Remota y Administración)
     environment:
-      # --- Zona Horaria del Contenedor ---
-      - TZ=America/Guayaquil
+      # --- Zona Horaria y Permisos ---
+      - TZ=${TZ:-America/Guayaquil}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
 
-      # --- Acceso al Panel Web (Opcional - por defecto: admin / adminpassword) ---
-      - PANEL_USER=admin
-      - PANEL_PASSWORD=adminpassword
+      # --- Acceso al Panel Web (valores leídos desde .env) ---
+      - PANEL_USER=${PANEL_USER:-admin}
+      - PANEL_PASSWORD=${PANEL_PASSWORD:-adminpassword}
+      - SECRET_KEY=${SECRET_KEY:-}
 
-      # NOTA: En la versión 2.0+, toda la configuración del juego (Nombre del servidor,
-      # contraseñas, mapa, mods de Steam Workshop, webhooks de Discord, horarios,
-      # copias de seguridad y multiplicadores de rates) se gestiona 100% desde la Interfaz Web.
+      # --- Clúster (debe ser idéntico en todos los servidores conectados) ---
+      - CLUSTER_ID=${CLUSTER_ID:-ArkCluster}
+
+      # --- Límites de Recursos (CPU, RAM y Cuota de Disco en GB) ---
+      - CPU_LIMIT=${CPU_LIMIT:-4.0}
+      - MEM_LIMIT=${MEM_LIMIT:-8g}
+      - DISK_QUOTA_GB=${DISK_QUOTA_GB:-50}
     volumes:
-      - ./steamcmd/ark:/home/steam/steamcmd/ark
-      - ./ark-backups:/home/steam/ark-backups
-      - ./clusters:/home/steam/clusters
+      - ./data/ark:/home/steam/steamcmd/ark
+      - ./data/backups:/home/steam/ark-backups
+      - ./data/clusters:/home/steam/clusters
     labels:
-      icon: https://raw.githubusercontent.com/GMS-EC/ark-server-docker/main/Documents/logo.png
+      icon: https://raw.githubusercontent.com/GMS-EC/ark-server-docker/main/web/static/img/logo-ark.svg
 ```
 
 ### ⚙️ Variables de Entorno de Docker (Infraestructura Esencial)
@@ -155,8 +167,13 @@ El contenedor Docker solo requiere variables para la infraestructura base:
 | Variable | Valor por Defecto | Descripción |
 |----------|-------------------|-------------|
 | `TZ` | `America/Guayaquil` | Zona horaria del contenedor para sincronizar horarios y logs. |
-| `PANEL_USER` | `admin` | Usuario administrador del panel web. |
-| `PANEL_PASSWORD` | `adminpassword` | Contraseña de acceso al panel web (recomendado cambiar). |
+| `PANEL_USER` | `admin` | Usuario inicial `owner` del panel web *(se crea solo en el primer arranque cuando la tabla `users` está vacía)*. |
+| `PANEL_PASSWORD` | `adminpassword` | Contraseña inicial del `owner` *(mínimo recomendado: 8 caracteres; se cambia desde la pestaña Usuarios o Mi Cuenta si ya existe la BD)*. |
+| `SECRET_KEY` | *(auto-generada en `.ark_state/.secret_key`)* | Clave secreta para sesiones y cifrado en reposo `enc1$`. Recomendado fijar una clave aleatoria larga en `.env` (`openssl rand -hex 32`). |
+| `CLUSTER_ID` | `ArkCluster` | Identificador compartido del clúster para viajes entre mapas por obeliscos. |
+| `CPU_LIMIT` | `4.0` | Límite máximo de núcleos vCPU asignados al contenedor (`cpus`). |
+| `MEM_LIMIT` | `8g` | Límite máximo de RAM asignado al contenedor (`mem_limit`, ej. `8g`, `12g`, `16g`). |
+| `DISK_QUOTA_GB` | `50` | Cuota máxima de disco en GB aplicada a subidas y respaldos (`0` desactiva la cuota). |
 | `PUID` / `PGID` | `1000` | ID de usuario y grupo en Linux para permisos de archivos (opcional). |
 
 #### ⚡ Funciones Centralizadas 100% en el Panel Web (Sin Duplicación en Docker)
@@ -239,6 +256,7 @@ For detailed step-by-step guides on connecting, configuring, and managing your s
 - ⚙️ [**Advanced Configuration Guide & `.ini` Customization**](Documents/configuration-guide.md#-english) — Environment variables, server rates, `GameUserSettings.ini` & `Game.ini`.
 - 🛠️ [**Server Management Guide**](Documents/management-guide.md#-english) — `arkmanager` CLI, Discord alerts, scheduled restarts, and power schedule.
 - 📦 [**Backup & Restoration Guide**](Documents/backup-restore-guide.md#-english) — Clean organized backups (`Saved/`), 1-click restore from web panel, and step-by-step SFTP manual restore.
+- 🌐 [**Multi-Map & Multi-Server Cluster Guide**](Documents/cluster-guide.md#-english) — Adding maps on the same host or connecting another VPS/server via `CLUSTER_ID` + shared `/clusters` (NFS/SMB).
 
 ### 🌟 Core Capabilities
 
@@ -280,18 +298,21 @@ Once the container is running, access the web panel in your browser at **`http:/
 * **Default Username:** `admin`
 * **Default Password:** `adminpassword` *(configurable in `.env`)*
 
-#### ✨ Integrated Web Panel Features:
-1. **📊 Real-Time Metrics & Performance:** Monitors container CPU, ARK process RAM (`ShooterGameServer`), disk usage, and server uptime with dynamic historical graphs and *Page Visibility API* background throttling.
-2. **💻 Live WebSocket Console:** Real-time log streaming, quick RCON bar, log search filter, full log download, and visual audit log.
-3. **🌐 Multi-Map Cluster Network:** Centralized management for up to 12 simultaneous official ARK maps, automated port allocation, protected save directory isolation (`AltSaveDir`), 1-click rate synchronization, and live obelisk cloud explorer (`/clusters`).
-4. **🧩 Steam Workshop Mods Manager:** Visual 1-click catalog for essential community mods (Structures Plus, Awesome Spyglass, Dino Storage v2, etc.), manual ID installer, and one-click mod updater.
-5. **📁 File Manager & Editor:** Full folder navigation and cluster cloud access with right-click context menus, built-in text editor for `.ini` files, ZIP compression, download, and secure upload.
-6. **📦 Backup & Restoration:** 1-click custom-named backup creation, automated retention rotation (`BACKUP_MAX_COUNT`), direct browser downloads, and 1-click restoration with automatic pre-safety backups.
-7. **👥 Player Management:** Live connected survivor tracker with SteamID, ping, and online duration, plus instant *Kick*, *Ban*, and Whitelist actions.
-8. **⚙️ Server Settings:** Visual multiplier controls (XP, Taming, Harvesting, Breeding, Maturation), passwords, PvE/PvP modes, and BattlEye protection.
-9. **⏰ Automated Tasks & Power Schedule:** Scheduled start/stop windows (`SCHEDULE_START`/`SCHEDULE_STOP`) with in-game warnings, periodic auto-restarts (`AUTO_RESTART_HOURS`), and wild dino repopulation (*Dino Wipe*).
-10. **🔔 Discord Webhooks:** Rich visual embeds with customizable colors for server startup, online status, shutdown warnings, backups, and dino wipes.
-11. **🛡️ Hardened Security:** Intelligent brute-force protection (maximum 5 failed attempts, 10-minute lockout with HTTP 429), 60-minute session expiry with persistent crypto key, and native Gzip compression.
+#### ✨ Integrated Web Panel Features (v2.3.0):
+1. **🖥️ Dual Hub ↔ Server Workbench (`ES`/`EN`):** Switch between the cluster Hub and per-map panel with live `ES`/`EN` translation toggle and new SVG logo/favicon (`logo-ark.svg`).
+2. **👥 Users, Roles & Permissions (RBAC):** Multi-user access with 5 system roles (`owner`, `admin`, `operator`, `moderator`, `viewer`), 13 granular permissions, custom roles, per-map instance scoping (`*` or specific nodes), permission overrides, and anti-lockout guards.
+3. **📊 Real-Time Metrics & Anti-OOM Watchdog:** Container CPU, cgroup v1/v2 working-set RAM, `ShooterGameServer` PID RSS, disk, uptime, and proactive anti-OOM emergency save & restart watchdog.
+4. **💻 Live Console, RCON Autocomplete & Diagnostics:** WebSocket streaming, `Tab`/`Shift+Tab` RCON command autocomplete, configurable crash-loop protection with persistent alerts, and automatic `ShooterGame.log` crash diagnostics.
+5. **🌐 Multi-Map Cluster Network:** Starts **empty (0 maps)** so you pick which map to create via **New Map**; supports up to 12 linked maps with auto-ports, isolated `AltSaveDir`, deletion of any node, and live obelisk explorer (`/clusters`).
+6. **📋 Audit Logs Tab:** Dedicated view with search, category chips, auto-refresh, and JSON download.
+7. **🧩 Steam Workshop Mods Manager:** 1-click presets (S+, Awesome Spyglass, Dino Storage v2, etc.), manual ID installer, and updater.
+8. **📁 File Manager & Editor:** **4 MB** idempotent chunked uploads with progress/speed/ETA, background `unzip`/`compress` jobs, folder `.zip` downloads, and integrated `.ini` editor.
+9. **📦 Backup & Restoration:** 1-click backup/restore with safety archives plus consistent SQLite backup download (`GET /api/system/db/backup`).
+10. **👥 Player Management:** Live survivor tracker with SteamID, ping, duration, *Kick*, *Ban*, and private messages.
+11. **⚙️ Server Settings:** Visual multipliers, passwords, PvE/PvP, BattlEye, and crash-loop protection settings.
+12. **⏰ Automated Tasks & Power Schedule:** Power Schedule, scheduled restarts, Dino Wipe, and **pre/post RCON commands with configurable delay (`0–3600s`)**.
+13. **🔔 Discord Webhooks:** Multi-language rich embeds, unsaved live test, and event filter matrix.
+14. **🗄️ SQLite WAL Persistence & Security:** `arkmanager.db` (WAL mode) with idempotent JSON migration, `enc1$` secret encryption at rest, 5-attempt login lockout (10 min), and automatic versioning from `CHANGELOG.md`.
 
 ---
 
@@ -316,31 +337,39 @@ services:
     restart: unless-stopped
     container_name: ark-server
     stop_grace_period: 30s
-    # Container RAM limit (e.g. 8g, 12g, 16g).
-    # Automatically detected by web panel via Cgroups v1/v2.
-    mem_limit: 8g
+    # Container CPU & RAM limits (configured via .env).
+    # Automatically detected by the web panel via Cgroups v1/v2 or env vars.
+    cpus: ${CPU_LIMIT:-4.0}
+    mem_limit: ${MEM_LIMIT:-8g}
     ports:
       - "8080:8080"                    # ARK Server Manager Web Panel (HTTP)
       - "7777-7800:7777-7800/udp"      # Game UDP Ports (Primary + up to 12 Cluster Maps)
       - "27015-27035:27015-27035/udp"  # Steam Query UDP Ports (Server Browser)
       - "27020-27035:27020-27035/tcp"  # RCON TCP Ports (Remote Console & Administration)
     environment:
-      # --- Container Timezone ---
-      - TZ=America/Guayaquil
+      # --- Container Timezone & Permissions ---
+      - TZ=${TZ:-America/Guayaquil}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
 
-      # --- Web Panel Access (Optional - default: admin / adminpassword) ---
-      - PANEL_USER=admin
-      - PANEL_PASSWORD=adminpassword
+      # --- Web Panel Access (read from .env) ---
+      - PANEL_USER=${PANEL_USER:-admin}
+      - PANEL_PASSWORD=${PANEL_PASSWORD:-adminpassword}
+      - SECRET_KEY=${SECRET_KEY:-}
 
-      # NOTE: In version 2.0+, all game configuration (Server Name, passwords,
-      # map, Steam Workshop mods, Discord webhooks, schedules, backups, and rate
-      # multipliers) is managed 100% from the Web Interface.
+      # --- Cluster (must match across all connected servers) ---
+      - CLUSTER_ID=${CLUSTER_ID:-ArkCluster}
+
+      # --- Resource Limits (CPU, RAM & Disk Quota in GB) ---
+      - CPU_LIMIT=${CPU_LIMIT:-4.0}
+      - MEM_LIMIT=${MEM_LIMIT:-8g}
+      - DISK_QUOTA_GB=${DISK_QUOTA_GB:-50}
     volumes:
-      - ./steamcmd/ark:/home/steam/steamcmd/ark
-      - ./ark-backups:/home/steam/ark-backups
-      - ./clusters:/home/steam/clusters
+      - ./data/ark:/home/steam/steamcmd/ark
+      - ./data/backups:/home/steam/ark-backups
+      - ./data/clusters:/home/steam/clusters
     labels:
-      icon: https://raw.githubusercontent.com/GMS-EC/ark-server-docker/main/Documents/logo.png
+      icon: https://raw.githubusercontent.com/GMS-EC/ark-server-docker/main/web/static/img/logo-ark.svg
 ```
 
 ### ⚙️ Docker Environment Variables (Essential Infrastructure)
@@ -350,8 +379,13 @@ The Docker container only requires variables for core infrastructure:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `TZ` | `America/Guayaquil` | Container timezone for schedule synchronization and log timestamps. |
-| `PANEL_USER` | `admin` | Admin username to log in to the web panel. |
-| `PANEL_PASSWORD` | `adminpassword` | Access password for the web panel (change recommended). |
+| `PANEL_USER` | `admin` | Initial `owner` username *(created only on first startup when the `users` table is empty)*. |
+| `PANEL_PASSWORD` | `adminpassword` | Initial `owner` password *(minimum 8 chars recommended; rotate via Users or My Account if the DB already exists)*. |
+| `SECRET_KEY` | *(auto-persisted in `.ark_state/.secret_key`)* | Secret key for sessions and `enc1$` encryption at rest. Recommended: set a random hex string (`openssl rand -hex 32`). |
+| `CLUSTER_ID` | `ArkCluster` | Shared cluster identifier for cross-map obelisk transfers. |
+| `CPU_LIMIT` | `4.0` | Maximum vCPU cores allocated to the container (`cpus`). |
+| `MEM_LIMIT` | `8g` | Maximum RAM allocated to the container (`mem_limit`, e.g. `8g`, `12g`, `16g`). |
+| `DISK_QUOTA_GB` | `50` | Maximum disk quota in GB enforced on file uploads and backups (`0` disables quota). |
 | `PUID` / `PGID` | `1000` | Linux user and group ID for mounted storage permissions (optional). |
 
 #### ⚡ 100% In-App Web Panel Centralized Features (No Docker Duplication)

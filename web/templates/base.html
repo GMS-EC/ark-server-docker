@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   
-  <link rel="icon" type="image/png" href="/static/img/logo.png">
-  <link rel="apple-touch-icon" href="/static/img/logo.png">
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo-ark.svg">
+  <link rel="apple-touch-icon" href="/static/img/logo-ark.svg">
   <link rel="manifest" href="/static/manifest.json">
   <meta name="theme-color" content="#161b22">
   <meta name="mobile-web-app-capable" content="yes">
@@ -21,9 +21,9 @@
   <meta name="apple-mobile-web-app-title" content="ARK Server Manager">
   
   <!-- Chart.js para monitoreo en tiempo real -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js" integrity="sha384-e6cc9LaIG7xZ3XD5B+jtr1NhTWPQGQdRCh6xiZ+ZFUtWCpg4ycv3Sh+SkZoopvUY" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 
-  <!-- Dockraft-Identical Stylesheet -->
+  <!-- Estilos -->
   <link rel="stylesheet" href="/static/css/style.css?v={{ get_app_version() }}">
   {% block head_extra %}{% endblock %}
 </head>
@@ -32,7 +32,7 @@
   {% block content %}{% endblock %}
 
   <!-- Toast Notification System -->
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast-container" class="toast-container" style="position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;max-width:340px;"></div>
 
   {% block scripts %}{% endblock %}
   <script>

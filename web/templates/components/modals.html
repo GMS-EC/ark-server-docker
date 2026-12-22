@@ -1,0 +1,325 @@
+<div id="app-modals-root" class="app-modals-root" data-modals-container="true">
+  <!-- Modal Global de Confirmación (compatible con app.js ensureConfirmModal) -->
+  <div class="modal-backdrop modal-dialog-backdrop" id="modal-app-confirm" style="display: none; z-index: 2200;" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title-text">
+    <div class="modal-box modal-dialog-box modal-card" style="max-width: 480px; width: calc(100% - 24px);">
+      <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div id="modal-confirm-icon" style="width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"></div>
+          <h3 id="modal-confirm-title-text" style="font-size: 1.05rem; font-weight: 600; color: var(--text-main); margin: 0;" data-i18n="modal.confirm_title">Confirmación</h3>
+        </div>
+        <button class="action-icon-btn" id="modal-confirm-btn-close" type="button" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <div id="modal-confirm-message" style="font-size: 0.92rem; line-height: 1.6; color: var(--text-main); white-space: pre-line; word-break: break-word;"></div>
+      </div>
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline" id="modal-confirm-btn-cancel" data-i18n="modal.cancel">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="modal-confirm-btn-ok" data-i18n="modal.confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Global de Entrada (compatible con app.js ensurePromptModal) -->
+  <div class="modal-backdrop modal-dialog-backdrop" id="modal-app-prompt" style="display: none; z-index: 2200;" role="dialog" aria-modal="true" aria-labelledby="modal-prompt-title-text">
+    <div class="modal-box modal-dialog-box modal-card" style="max-width: 480px; width: calc(100% - 24px);">
+      <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div id="modal-prompt-icon" style="width: 36px; height: 36px; border-radius: 8px; background: rgba(110, 168, 216, 0.14); border: 1px solid rgba(110, 168, 216, 0.3); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-info);"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </div>
+          <h3 id="modal-prompt-title-text" style="font-size: 1.05rem; font-weight: 600; color: var(--text-main); margin: 0;" data-i18n="modal.prompt_title">Entrada Requerida</h3>
+        </div>
+        <button class="action-icon-btn" id="modal-prompt-btn-close" type="button" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <div id="modal-prompt-message" style="font-size: 0.92rem; line-height: 1.5; color: var(--text-main); margin-bottom: 14px; white-space: pre-line; word-break: break-word;"></div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <input type="text" class="form-input" id="modal-prompt-input" autocomplete="off" spellcheck="false" style="font-size: 0.95rem; padding: 9px 12px; width: 100%; box-sizing: border-box;">
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline" id="modal-prompt-btn-cancel" data-i18n="modal.cancel">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="modal-prompt-btn-ok" data-i18n="modal.accept">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Diagnóstico de ShooterGame.log -->
+  <div class="modal-backdrop modal-dialog-backdrop" id="modal-diagnostics" style="display: none; z-index: 2210;" role="dialog" aria-modal="true" aria-labelledby="modal-diagnostics-title">
+    <div class="modal-box modal-dialog-box modal-card" style="max-width: 720px; width: calc(100% - 24px); max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+          <div id="modal-diagnostics-icon" style="width: 36px; height: 36px; border-radius: 8px; background: rgba(210, 153, 34, 0.16); border: 1px solid rgba(210, 153, 34, 0.35); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #e3b341;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <div style="min-width: 0;">
+            <h3 id="modal-diagnostics-title" style="font-size: 1.05rem; font-weight: 600; color: var(--text-main); margin: 0;" data-i18n="modal.diag_title">Diagnóstico de ShooterGame.log</h3>
+            <div id="modal-diagnostics-meta" style="font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" data-i18n="modal.diag_meta_default">Instancia activa</div>
+          </div>
+        </div>
+        <button class="action-icon-btn" id="modal-diagnostics-btn-close" type="button" aria-label="Cerrar diagnóstico" data-i18n-aria-label="modal.diag_close_aria">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="badge" id="modal-diagnostics-severity" style="font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; font-weight: 600;">INFO</span>
+          <span class="badge" id="modal-diagnostics-category" style="font-size: 0.74rem; padding: 3px 9px; border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--border-color); color: var(--text-muted);">general</span>
+        </div>
+
+        <div id="modal-diagnostics-missing-notice" style="display: none; padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(88, 166, 255, 0.35); background: rgba(56, 139, 253, 0.12); color: var(--text-main); font-size: 0.88rem; line-height: 1.5;"></div>
+
+        <div style="padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle);">
+          <div style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); font-weight: 600; margin-bottom: 4px;" data-i18n="modal.diag_cause_label">Causa detectada</div>
+          <div id="modal-diagnostics-cause-title" style="font-size: 0.96rem; font-weight: 600; color: var(--text-main); margin-bottom: 6px; word-break: break-word;" data-i18n="modal.diag_analyzing">Analizando registros...</div>
+          <div id="modal-diagnostics-cause-text" style="font-size: 0.88rem; line-height: 1.55; color: var(--text-muted); word-break: break-word;"></div>
+        </div>
+
+        <div style="padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(63, 185, 80, 0.3); background: rgba(35, 134, 54, 0.1);">
+          <div style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: #3fb950; font-weight: 600; margin-bottom: 4px;" data-i18n="modal.diag_suggestion_label">Sugerencia accionable</div>
+          <div id="modal-diagnostics-suggestion" style="font-size: 0.88rem; line-height: 1.55; color: var(--text-main); word-break: break-word;"></div>
+        </div>
+
+        <div id="modal-diagnostics-excerpt-wrap" style="display: none;">
+          <div style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); font-weight: 600; margin-bottom: 6px;" data-i18n="modal.diag_excerpt_label">Extracto seguro de ShooterGame.log</div>
+          <pre id="modal-diagnostics-excerpt" style="margin: 0; padding: 12px; border-radius: 8px; background: #0d1117; border: 1px solid var(--border-color); color: #e6edf3; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.45; max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-word;"></pre>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <a href="/api/server/logs/download" class="btn btn-outline" id="modal-diagnostics-btn-download" download style="text-decoration: none; font-size: 0.82rem;" data-i18n="modal.diag_download">Descargar ShooterGame.log</a>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="modal-diagnostics-btn-refresh" data-i18n="modal.diag_refresh">Reanalizar</button>
+          <button type="button" class="btn btn-primary" id="modal-diagnostics-btn-ok" data-i18n="modal.close">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Mi Cuenta y Seguridad -->
+  <div class="modal-backdrop modal-dialog-backdrop" id="modal-my-account" style="display: none; z-index: 2220;" role="dialog" aria-modal="true" aria-labelledby="modal-my-account-title">
+    <div class="modal-box modal-dialog-box modal-card" style="max-width: 560px; width: calc(100% - 24px); max-height: 92vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <h3 id="modal-my-account-title" style="font-size: 1.05rem; font-weight: 600; color: var(--text-main); margin: 0;" data-i18n="my_account.title">Mi Cuenta y Seguridad</h3>
+        </div>
+        <button class="action-icon-btn" id="btn-my-account-close" type="button" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px;">
+        <!-- Nombre de usuario (solo lectura) -->
+        <div style="padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input);">
+          <div style="font-size: 0.72rem; color: var(--text-dim); margin-bottom: 2px;" data-i18n="my_account.username_label">Nombre de usuario</div>
+          <div id="my-account-username" style="font-size: 0.96rem; font-weight: 700; color: var(--text-main); font-family: var(--font-mono);">-</div>
+        </div>
+
+        <!-- Información personal -->
+        <form id="my-account-profile-form" autocomplete="off" style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-main);" data-i18n="my_account.profile_title">Información personal</div>
+          <div id="my-account-profile-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.8rem; white-space: pre-line;"></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="my-account-display-name" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.display_name">Nombre completo</label>
+              <input type="text" id="my-account-display-name" class="form-input" maxlength="64" placeholder="Tu nombre" data-i18n-placeholder="my_account.display_name_placeholder" style="width: 100%; box-sizing: border-box;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="my-account-email" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.email">Correo electrónico</label>
+              <input type="email" id="my-account-email" class="form-input" maxlength="160" placeholder="correo@ejemplo.com" data-i18n-placeholder="my_account.email_placeholder" style="width: 100%; box-sizing: border-box;">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="my-account-contact" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.contact">Teléfono / WhatsApp / Discord</label>
+            <input type="text" id="my-account-contact" class="form-input" maxlength="80" placeholder="+593 ... / Discord" data-i18n-placeholder="my_account.contact_placeholder" style="width: 100%; box-sizing: border-box;">
+          </div>
+          <div style="display: flex; justify-content: flex-end; margin-top: 2px;">
+            <button type="submit" class="btn btn-primary" id="btn-my-account-profile-save" data-i18n="my_account.profile_save" style="padding: 7px 14px; font-size: 0.82rem;">Guardar perfil</button>
+          </div>
+        </form>
+
+        <!-- Cambiar contraseña -->
+        <form id="my-account-pwd-form" autocomplete="off" style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-main);" data-i18n="my_account.pwd_title">Cambiar contraseña</div>
+          <div id="my-account-pwd-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.8rem; white-space: pre-line;"></div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="my-account-pwd-current" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.pwd_current">Contraseña actual</label>
+            <input type="password" id="my-account-pwd-current" class="form-input" autocomplete="current-password" required style="width: 100%; box-sizing: border-box;">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="my-account-pwd-new" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.pwd_new">Nueva contraseña</label>
+              <input type="password" id="my-account-pwd-new" class="form-input" autocomplete="new-password" minlength="8" required style="width: 100%; box-sizing: border-box;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="my-account-pwd-confirm" style="display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="my_account.pwd_confirm">Confirmar nueva</label>
+              <input type="password" id="my-account-pwd-confirm" class="form-input" autocomplete="new-password" minlength="8" required style="width: 100%; box-sizing: border-box;">
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; margin-top: 2px;">
+            <button type="submit" class="btn btn-primary" id="btn-my-account-pwd-save" data-i18n="my_account.pwd_save" style="padding: 7px 14px; font-size: 0.82rem;">Actualizar contraseña</button>
+          </div>
+        </form>
+
+        <!-- Autenticación en dos pasos (2FA / TOTP) -->
+        <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-main);" data-i18n="my_account.2fa_title">Autenticación en dos pasos (2FA / TOTP)</div>
+            <span id="my-account-2fa-status" style="font-size: 0.76rem; font-weight: 600; color: var(--text-muted);" data-i18n="my_account.2fa_disabled">Desactivado</span>
+          </div>
+          <div id="my-account-2fa-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.8rem; white-space: pre-line;"></div>
+
+          <div id="my-account-2fa-idle" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline" id="btn-my-account-2fa-start" data-i18n="my_account.2fa_start" style="padding: 7px 14px; font-size: 0.82rem;">Activar 2FA</button>
+          </div>
+
+          <!-- Paso de enrolamiento 2FA -->
+          <div id="my-account-2fa-setup-box" style="display: none; flex-direction: column; gap: 10px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle);">
+            <div style="font-size: 0.8rem; color: var(--text-muted);" data-i18n="my_account.2fa_scan_hint">Escanea el código QR con Google Authenticator, Authy o Bitwarden, o ingresa el secreto manualmente:</div>
+            <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
+              <img id="my-account-2fa-qr" alt="Código QR 2FA" style="width: 136px; height: 136px; border-radius: 6px; background: #fff; padding: 4px; display: none;">
+              <div style="flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px;">
+                <div>
+                  <div style="font-size: 0.72rem; color: var(--text-dim); margin-bottom: 2px;" data-i18n="my_account.2fa_secret_label">Secreto manual (Base32)</div>
+                  <code id="my-account-2fa-secret" style="display: block; padding: 6px 8px; border-radius: 6px; background: var(--bg-input); border: 1px solid var(--border-color); font-size: 0.8rem; word-break: break-all; color: var(--text-main);">-</code>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <input type="text" id="my-account-2fa-code" class="form-input" inputmode="numeric" maxlength="6" placeholder="Código 6 dígitos" data-i18n-placeholder="my_account.2fa_code_placeholder" style="flex: 1; font-family: var(--font-mono); letter-spacing: 0.14em;">
+                  <button type="button" class="btn btn-primary" id="btn-my-account-2fa-confirm" data-i18n="my_account.2fa_confirm" style="padding: 7px 12px; font-size: 0.8rem;">Confirmar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Códigos de recuperación tras activar -->
+          <div id="my-account-2fa-backup-box" style="display: none; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid rgba(63, 185, 80, 0.35); background: rgba(35, 134, 54, 0.1);">
+            <div style="font-size: 0.8rem; font-weight: 600; color: #3fb950;" data-i18n="my_account.2fa_backup_hint">Guarda estos códigos de recuperación (se muestran una sola vez):</div>
+            <div id="my-account-2fa-backup-list" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-main);"></div>
+          </div>
+
+          <!-- Desactivar 2FA cuando está activo -->
+          <div id="my-account-2fa-active-box" style="display: none; flex-direction: column; gap: 8px;">
+            <div style="font-size: 0.78rem; color: var(--text-muted);" id="my-account-2fa-backup-remaining">2FA activo en tu cuenta.</div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input type="password" id="my-account-2fa-disable-pwd" class="form-input" placeholder="Tu contraseña o código 2FA" data-i18n-placeholder="my_account.2fa_disable_placeholder" style="flex: 1; min-width: 180px;">
+              <button type="button" class="btn btn-danger" id="btn-my-account-2fa-disable" data-i18n="my_account.2fa_disable" style="padding: 7px 12px; font-size: 0.8rem;">Desactivar 2FA</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Passkeys (Huella, Face ID, Llave de seguridad) -->
+        <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-main);" data-i18n="my_account.passkeys_title">Passkeys (Huella, Face ID, Llave de seguridad)</div>
+          <div id="my-account-passkey-error" style="display: none; padding: 8px 10px; border-radius: 6px; background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.8rem; white-space: pre-line;"></div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="my-account-passkey-name" class="form-input" maxlength="64" placeholder="Nombre (ej: Windows Hello, Bitwarden)" data-i18n-placeholder="my_account.passkey_name_placeholder" style="flex: 1; min-width: 180px;">
+            <button type="button" class="btn btn-outline" id="btn-my-account-passkey-register" data-i18n="my_account.passkey_register" style="padding: 7px 14px; font-size: 0.82rem; white-space: nowrap;">+ Registrar Passkey</button>
+          </div>
+          <div id="my-account-passkeys-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+
+        <!-- Sesiones e historial de accesos -->
+        <div style="padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-input); display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-main);" data-i18n="my_account.sessions_title">Sesiones e historial de accesos</div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline" id="btn-my-account-clear-revoked" data-i18n="my_account.sessions_clear_revoked" style="padding: 5px 10px; font-size: 0.76rem;">Limpiar cerradas</button>
+              <button type="button" class="btn btn-outline" id="btn-my-account-revoke-others" data-i18n="my_account.sessions_revoke_others" style="padding: 5px 10px; font-size: 0.76rem;">Cerrar otras sesiones</button>
+            </div>
+          </div>
+          <div id="my-account-sessions-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; padding-right: 4px;"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
+        <button type="button" class="btn btn-outline" id="btn-my-account-cancel" data-i18n="modal.close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Global para Crear Nuevo Mapa en el Clúster (accesible desde cualquier pestaña) -->
+  <div class="modal-backdrop modal-dialog-backdrop" id="modal-add-instance" style="display: none; z-index: 2230;" role="dialog" aria-modal="true">
+    <div class="modal-box modal-dialog-box modal-card" style="max-width: 520px; width: calc(100% - 24px);">
+      <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(56, 139, 253, 0.15); border: 1px solid rgba(56, 139, 253, 0.3); display: flex; align-items: center; justify-content: center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          </div>
+          <h3 style="font-size: 1.05rem; font-weight: 600; color: var(--text-main); margin: 0;" data-i18n="cluster.modal_add_title">Agregar Mapa al Clúster</h3>
+        </div>
+        <button class="action-icon-btn" type="button" onclick="closeAddInstanceModal()" aria-label="Cerrar" data-i18n-aria-label="modal.close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body" style="padding: 20px;">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" for="add-inst-name" style="font-size: 0.82rem;" data-i18n="cluster.field_name">Nombre Identificativo:</label>
+          <input type="text" id="add-inst-name" class="form-input" placeholder="ej: Scorched Earth" data-i18n-placeholder="cluster.field_name_placeholder" style="font-size: 0.88rem;">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" for="add-inst-map" style="font-size: 0.82rem;" data-i18n="cluster.field_map">Mapa Oficial:</label>
+          <select id="add-inst-map" class="form-select" style="font-size: 0.88rem;" onchange="onMapSelectionChange(this.value)">
+            <!-- Poblado por app.js / hub.js -->
+          </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="add-inst-port" style="font-size: 0.82rem;" data-i18n="cluster.field_game_port">Puerto Juego (UDP):</label>
+            <input type="number" id="add-inst-port" class="form-input" value="7779" style="font-size: 0.88rem;">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="add-inst-query" style="font-size: 0.82rem;" data-i18n="cluster.field_query_port">Puerto Query (UDP):</label>
+            <input type="number" id="add-inst-query" class="form-input" value="27016" style="font-size: 0.88rem;">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" for="add-inst-public-address" style="font-size: 0.82rem;" data-i18n="cluster.field_public_addr">IP / Dominio de Conexión (Playit.gg / Dominio):</label>
+          <input type="text" id="add-inst-public-address" class="form-input" placeholder="ej: mi-ark.tun.ply.gg:27015 (opcional)" data-i18n-placeholder="cluster.field_public_addr_placeholder" style="font-size: 0.86rem; font-family: var(--font-mono);">
+          <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px;" data-i18n="cluster.field_public_addr_hint">
+            Configúrala manualmente si ejecutas Playit.gg u otro túnel/dominio en el servidor base.
+          </small>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" for="add-inst-players" style="font-size: 0.82rem;" data-i18n="cluster.field_max_players">Límite Máximo de Supervivientes:</label>
+          <input type="number" id="add-inst-players" class="form-input" value="20" style="font-size: 0.88rem;">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+              <label class="form-label" for="add-inst-rcon" style="font-size: 0.82rem; margin-bottom: 0;" data-i18n="cluster.field_rcon_port">Puerto RCON (Interno):</label>
+              <span style="font-size: 0.70rem; color: var(--accent-info); font-weight: 600; background: rgba(56, 139, 253, 0.1); border: 1px solid rgba(56, 139, 253, 0.3); border-radius: 4px; padding: 1px 6px;" data-i18n="cluster.badge_auto_m">Automático</span>
+            </div>
+            <input type="number" id="add-inst-rcon" class="form-input" value="27021" style="font-size: 0.88rem; background: var(--bg-input); color: var(--accent-info); font-family: var(--font-mono); cursor: not-allowed; border-color: var(--border-color);" readonly tabindex="-1">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+              <label class="form-label" for="add-inst-altsave" style="font-size: 0.82rem; margin-bottom: 0;" data-i18n="cluster.field_altsave">Carpeta (AltSaveDir):</label>
+              <span style="font-size: 0.70rem; color: var(--status-online); font-weight: 600; background: rgba(60, 163, 116, 0.1); border: 1px solid rgba(60, 163, 116, 0.3); border-radius: 4px; padding: 1px 6px;" data-i18n="cluster.badge_auto_f">Automática</span>
+            </div>
+            <input type="text" id="add-inst-altsave" class="form-input" placeholder="ej: ScorchedEarth" style="font-size: 0.88rem; background: var(--bg-input); color: var(--accent-info); font-family: var(--font-mono); cursor: not-allowed; border-color: var(--border-color);" readonly tabindex="-1">
+          </div>
+        </div>
+        <small style="color: var(--text-dim); font-size: 0.74rem; display: block; margin-top: 2px;" data-i18n="cluster.rcon_hint">
+          El puerto RCON interno (127.0.0.1) y la contraseña de administrador son gestionados automáticamente por el panel para la consola y comandos de este mapa.
+        </small>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline" onclick="closeAddInstanceModal()" data-i18n="modal.cancel">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="submitNewInstance()" data-i18n="cluster.btn_create_server">Crear Servidor</button>
+      </div>
+    </div>
+  </div>
+</div>

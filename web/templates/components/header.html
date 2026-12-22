@@ -1,36 +1,156 @@
-{% from "components/icons.html" import icon %}
-<!-- Top Utility Bar -->
-<header class="header topbar">
-  <div class="topbar-left">
-    <button type="button" class="topbar-menu-btn" id="btn-mobile-menu" onclick="toggleMobileSidebar()" aria-label="Abrir navegación">
-      {{ icon("menu", 18) }}
-    </button>
-    <span class="topbar-section-title" id="topbar-section-title">{% if not is_installed %}Instalación{% else %}Consola{% endif %}</span>
+<!-- Sidebar / navegación -->
+<header class="header" id="app-header">
+  <div class="logo-container">
+    <div class="logo-icon">
+      <img src="/static/img/logo-ark.svg" alt="ARK Server Manager Logo" width="32" height="32">
+    </div>
+    <div class="logo-text">
+      <h1>ARK Server Manager</h1>
+    </div>
   </div>
 
-  <div class="header-status">
-    {% set _st_raw = 'OFFLINE' if not is_installed else status %}
-    {% set _st_labels = {'RUNNING': 'EN LÍNEA', 'STARTING': 'INICIANDO', 'STOPPING': 'DETENIENDO', 'INSTALLING': 'INSTALANDO', 'OFFLINE': 'DETENIDO'} %}
-    <div id="status-pill" class="status-pill {{ _st_raw.lower() }}" data-status="{{ _st_raw }}">
-      <span class="status-dot"></span>
-      <span id="status-text">{{ _st_labels.get(_st_raw, _st_raw) }}</span>
+  <nav class="nav-tabs" aria-label="Navegación principal" data-i18n-aria-label="header.nav_aria">
+    <!-- Grupo de Navegación: Modo Hub (Clúster / Lista de Servidores) -->
+    <div id="nav-hub-group" class="nav-group" data-nav-group="hub">
+      <button type="button" class="nav-btn active" id="hub-nav-servers" data-hub-view="servers" onclick="window.ArkShell && window.ArkShell.setViewMode('hub')">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+        <span data-i18n="nav.hub_servers">Servidores</span>
+      </button>
+      <button type="button" class="nav-btn" id="hub-nav-monitor" data-tab="monitor" data-rbac-perm="logs">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span data-i18n="nav.monitor">Monitor</span>
+      </button>
+      <button type="button" class="nav-btn" id="hub-nav-notifications" data-tab="notifications" data-rbac-perm="settings">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span data-i18n="nav.notifications">Notificaciones</span>
+      </button>
+      <button type="button" class="nav-btn" id="hub-nav-create-server" data-rbac-perm="cluster" onclick="if (typeof openAddInstanceModal === 'function') { openAddInstanceModal(); }">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span data-i18n="nav.create_server">Crear servidor</span>
+      </button>
     </div>
 
-    <!-- Selector de Servidor / Mapa Activo en Clúster (Dinámico) -->
-    <div class="cluster-selector-wrapper" id="cluster-selector-wrapper">
-      <div id="cluster-single-badge" class="cluster-single-badge" title="Mapa Activo">
-        <span class="cluster-dot"></span>
-        <span id="cluster-single-map-name">{{ world }}</span>
+    <!-- Grupo de Navegación: Modo Servidor (Panel de Instancia) -->
+    <div id="nav-server-group" class="nav-group" data-nav-group="server">
+      <button type="button" class="nav-btn" id="btn-back-to-hub" data-action="enter-hub" onclick="if (typeof enterHubView === 'function') { enterHubView(); } else if (window.ArkShell) { window.ArkShell.setViewMode('hub'); }" title="Volver al Hub de servidores" data-i18n-title="nav.back_to_hub_title" style="margin-bottom: 6px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.02); color: var(--accent-info);">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        <span data-i18n="nav.back_to_hub">← Volver a Servidores</span>
+      </button>
+
+      <button class="nav-btn {% if is_installed %}active{% endif %}" data-tab="console" data-rbac-perm="console" id="tab-btn-console">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span data-i18n="nav.console">Consola</span>
+      </button>
+      <button class="nav-btn" data-tab="cluster" data-rbac-perm="cluster" id="tab-btn-cluster">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span data-i18n="nav.cluster">Clúster</span>
+      </button>
+      <button class="nav-btn" data-tab="metrics" data-rbac-perm="logs" id="tab-btn-metrics">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        <span data-i18n="nav.metrics">Métricas</span>
+      </button>
+      <button class="nav-btn" data-tab="players" data-rbac-perm="players" id="tab-btn-players">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span data-i18n="nav.players">Jugadores</span>
+      </button>
+      <button class="nav-btn" data-tab="tasks" data-rbac-perm="tasks" id="tab-btn-tasks">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span data-i18n="nav.tasks">Tareas</span>
+      </button>
+      <button class="nav-btn" data-tab="backups" data-rbac-perm="backups" id="tab-btn-backups">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        <span data-i18n="nav.backups">Respaldos</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="logs" data-rbac-perm="logs" id="tab-btn-logs" onclick="if (typeof switchTab === 'function') { switchTab('logs'); }">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+        <span data-i18n="nav.logs">Registros</span>
+      </button>
+      <button class="nav-btn" data-tab="webhooks" data-rbac-perm="settings" id="tab-btn-webhooks">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span data-i18n="nav.webhooks">Webhooks</span>
+      </button>
+      <button class="nav-btn" data-tab="files" data-rbac-perm="files" id="tab-btn-files">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span data-i18n="nav.files">Archivos</span>
+      </button>
+      <button class="nav-btn" data-tab="mods" data-rbac-perm="mods" id="tab-btn-mods">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+        <span data-i18n="nav.mods">Mods</span>
+      </button>
+      <button class="nav-btn" data-tab="settings" data-rbac-perm="settings" id="tab-btn-settings">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="nav.settings">Ajustes</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="users" data-rbac-perm="users.manage,roles.manage" id="tab-btn-users" onclick="if (typeof switchTab === 'function') { switchTab('users'); }" style="display:none;">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span data-i18n="nav.users">Usuarios</span>
+      </button>
+      {% if not is_installed %}
+      <button class="nav-btn active" data-tab="installer" data-rbac-perm="settings" id="tab-btn-installer">
+        <svg class="tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span data-i18n="nav.installer">Setup</span>
+      </button>
+      {% endif %}
+    </div>
+  </nav>
+
+  <div class="header-status">
+    <!-- Selector de Servidor / Mapa Activo en Clúster -->
+    <div class="cluster-selector-wrapper" id="cluster-selector-wrapper" style="display: inline-flex; align-items: center; width: 100%;">
+      <div id="cluster-single-badge" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 0.8rem; height: 32px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--accent-info); font-weight: 600; border-radius: 6px; width: 100%; box-sizing: border-box;" title="Mapa Activo" data-i18n-title="header.active_map_title">
+        <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--status-offline); display: inline-block; flex-shrink: 0;"></span>
+        <span id="cluster-single-map-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Sin servidores</span>
       </div>
-      <select id="cluster-server-select" class="form-select cluster-server-select" onchange="onSwitchClusterServer(this.value)" title="Cambiar mapa / servidor activo" style="display: none;">
-        <option value="main">Principal ({{ world }})</option>
+      <select id="cluster-server-select" class="form-select instance-switcher-select" onchange="onSwitchClusterServer(this.value)" title="Cambiar mapa / servidor activo" data-i18n-title="header.switch_map_title" style="display: none; padding: 5px 12px; font-size: 0.8rem; height: 32px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--accent-info); font-weight: 600; cursor: pointer; border-radius: 6px;">
+        <option value="" data-i18n="header.no_servers">Sin servidores</option>
       </select>
     </div>
 
-    <!-- Botón de Cerrar Sesión -->
-    <a href="/logout" id="btn-logout" class="btn-logout" title="Cerrar Sesión de Administrador">
-      {{ icon("log-out", 15) }}
-      <span class="logout-text">Salir</span>
-    </a>
+    <!-- Caja copiable de IP / Steam Connect -->
+    <div class="connect-copy-box" id="header-connect-box" data-query-port="{{ query_port }}" data-server-port="{{ server_port }}" style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent-info); width: 100%; box-sizing: border-box;">
+      <span id="header-connect-addr" data-connect-addr style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Dirección de conexión UDP / Query" data-i18n-title="header.connect_addr_title">:{{ server_port }} / Q:{{ query_port }}</span>
+      <button type="button" id="btn-copy-connect" class="btn btn-outline" data-copy-connect="true" onclick="if (typeof copySteamConnectLink === 'function') { copySteamConnectLink(); } else if (window.ArkShell) { window.ArkShell.copyConnectLink(); }" title="Copiar enlace directo steam://connect" data-i18n-title="header.copy_connect_title" data-i18n="header.copy_connect" style="padding: 2px 7px; font-size: 0.7rem; flex-shrink: 0;">
+        Copiar
+      </button>
+    </div>
+
+    <!-- Mi Cuenta y Seguridad -->
+    <button type="button"
+            id="header-user-indicator"
+            onclick="window.ArkUsers && typeof window.ArkUsers.openMyAccountModal === 'function' && window.ArkUsers.openMyAccountModal()"
+            title="Mi cuenta y seguridad"
+            data-i18n-title="header.user_indicator_title"
+            style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border-color);font-size:0.78rem;width:100%;box-sizing:border-box;cursor:pointer;color:var(--text-main);transition:border-color 0.15s ease, background-color 0.15s ease;">
+      <span id="header-current-user" style="color:var(--text-main);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">-</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+    </button>
+
+    <!-- Acciones de idioma y sesión -->
+    <div style="display:flex;align-items:center;gap:6px;width:100%;">
+      <button type="button"
+              id="btn-lang-toggle"
+              class="btn btn-outline"
+              onclick="window.I18n && window.I18n.toggleLang()"
+              data-i18n-title="lang.toggle_title"
+              title="Cambiar idioma / Change language"
+              aria-label="Cambiar idioma / Change language"
+              style="display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 10px;border-radius:6px;background:transparent;border:1px solid var(--border-color);color:var(--text-muted);font-size:0.78rem;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">
+        <span id="lang-current-label" data-i18n="lang.code">ES</span>
+      </button>
+      <!-- Botón de Cerrar Sesión -->
+      <a href="/logout"
+         id="btn-logout"
+         class="btn-logout"
+         title="Cerrar Sesión de Administrador"
+         data-i18n-title="header.logout_title"
+         style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border-radius:6px;background:transparent;border:1px solid var(--border-color);color:var(--text-muted);font-size:0.82rem;font-weight:500;text-decoration:none;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span data-i18n="nav.logout">Salir</span>
+      </a>
+    </div>
   </div>
 </header>

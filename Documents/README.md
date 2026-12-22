@@ -17,7 +17,7 @@ Bienvenido al centro de documentación oficial del servidor dedicado de ARK: Sur
    - **Conexión sin abrir puertos usando ZeroTier**: Configuración paso a paso para jugar con amigos sin tocar el router.
 
 2. [**⚙️ Guía de Configuración Avanzada (`configuration-guide.md`)**](configuration-guide.md#-español)
-   - Gestión visual de configuraciones (Ajustes, Tasas, Calidad de Vida y Mapas) sin duplicar variables en `.env`.
+   - Variables de infraestructura en `.env` (`PANEL_USER`, `PANEL_PASSWORD`, `SECRET_KEY`, `TZ`, `PUID`/`PGID`), carga automática de `.env` y gestión visual de Ajustes, Tasas, RBAC y Clúster vacío.
    - Multiplicadores recomendados para servidores Solo/Dúo (XP, Doma, Crianza, Crafteo).
    - Personalización visual y mediante el editor `.ini` integrado (`GameUserSettings.ini` y `Game.ini`).
    - Argumentos adicionales del ejecutable (`ADDITIONAL_ARGS`) configurados desde la web.
@@ -33,6 +33,9 @@ Bienvenido al centro de documentación oficial del servidor dedicado de ARK: Sur
    - Restauración visual e inmediata desde el panel web y copias de seguridad preventivas.
    - Restauración manual detallada paso a paso por SFTP (FileZilla / WinSCP) para backups organizados y legados.
    - Generación de backups manuales con nombre personalizado desde el panel web.
+
+5. [**🌐 Guía de Clúster Multi-Mapa y Multi-Servidor (`cluster-guide.md`)**](cluster-guide.md#-español)
+   - Clúster vacío (0 mapas al iniciar), creación desde el panel, despliegue multi-contenedor (`docker-compose.cluster.yml`) y conexión entre VPS/máquinas distintas vía `CLUSTER_ID` + NFS/SMB.
 
 ---
 

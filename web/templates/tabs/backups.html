@@ -1,41 +1,103 @@
-{% from "components/icons.html" import icon %}
 <!-- TAB: BACKUPS & RESPALDOS -->
 <div class="card">
-  <div class="tab-header tab-header-center">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px;">
     <div>
-      <h2 class="tab-title">
-        {{ icon("hard-drive", 20, "text-info") }}
-        <span>Copias de Seguridad (SavedArks)</span>
+      <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: #f0f6fc; display: flex; align-items: center; gap: 8px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        <span data-i18n="backups.title">Copias de Seguridad (SavedArks)</span>
       </h2>
-      <p class="tab-subtitle">
+      <p style="margin: 4px 0 0 0; color: var(--text-dim); font-size: 0.85rem;" data-i18n="backups.subtitle">
         Archivos comprimidos .tar.gz de la carpeta de mundos guardados.
       </p>
     </div>
-    <div class="toolbar-group">
-      <button type="button" class="btn btn-outline btn-sm" onclick="loadBackups()">
-        {{ icon("refresh-cw", 13) }}
-        <span>Refrescar</span>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-outline" onclick="loadBackups()" style="padding: 6px 12px; font-size: 0.82rem;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span data-i18n="backups.btn_refresh">Refrescar</span>
       </button>
-      <button type="button" class="btn btn-primary btn-sm" onclick="createBackupNow()">
-        {{ icon("plus", 13) }}
-        <span>Crear Copia Ahora</span>
+      <button class="btn btn-primary" onclick="createBackupNow()" style="padding: 6px 14px; font-size: 0.82rem;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span data-i18n="backups.btn_create">Crear Copia Ahora</span>
       </button>
     </div>
   </div>
 
-  <div class="table-wrap">
-    <table class="custom-table table-full">
+  <!-- Banner Informativo hacia Tareas -->
+  <div style="background: rgba(56, 139, 253, 0.08); border: 1px solid rgba(56, 139, 253, 0.2); border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span style="font-size: 0.82rem; color: var(--text-muted);" data-i18n="backups.schedule_hint">
+        ¿Deseas programar copias periódicas de seguridad automáticas?
+      </span>
+    </div>
+    <button type="button" class="btn btn-outline" onclick="switchTab('tasks')" style="padding: 4px 10px; font-size: 0.78rem; color: #58a6ff; border-color: rgba(56,139,253,0.3);" data-i18n="backups.schedule_link">
+      Configurar en Tareas →
+    </button>
+  </div>
+
+  <!-- Política Automática de Respaldos -->
+  <div id="backup-policy-panel" class="card" style="padding: 16px; background: var(--bg-subtle); margin-bottom: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+      <div>
+        <h3 style="font-size: 0.95rem; font-weight: 600; color: #3fb950; margin: 0 0 4px 0;" data-i18n="backups.policy_title">Política Automática de Respaldos</h3>
+        <p style="font-size: 0.80rem; color: var(--text-muted); margin: 0;" data-i18n="backups.policy_desc">
+          Configura la frecuencia, retención máxima y comandos RCON pre/post para los respaldos programados.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="ArkBackups.saveBackupPolicy()" style="padding: 6px 14px; font-size: 0.82rem;" data-i18n="backups.policy_save">
+        Guardar Política
+      </button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="backup-policy-enabled" style="font-size: 0.78rem;" data-i18n="backups.policy_enabled">Respaldos Automáticos:</label>
+        <select id="backup-policy-enabled" class="form-select" style="font-size: 0.85rem; width: 100%;">
+          <option value="true" data-i18n="tasks.option_active">Activo</option>
+          <option value="false" data-i18n="tasks.option_inactive">Desactivado</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="backup-policy-interval" style="font-size: 0.78rem;" data-i18n="backups.policy_interval">Intervalo (1–168 horas):</label>
+        <input type="number" id="backup-policy-interval" class="form-input" min="1" max="168" step="1" value="6" style="font-size: 0.85rem; width: 100%;">
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="backup-policy-max-count" style="font-size: 0.78rem;" data-i18n="backups.policy_max_count">Copias Máximas (1–500):</label>
+        <input type="number" id="backup-policy-max-count" class="form-input" min="1" max="500" step="1" value="10" style="font-size: 0.85rem; width: 100%;">
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="backup-policy-pre-command" style="font-size: 0.78rem;" data-i18n="tasks.pre_cmd_label">Comando Previo (RCON):</label>
+        <input type="text" id="backup-policy-pre-command" class="form-input" maxlength="512" placeholder="ej: Broadcast Respaldo iniciando" data-i18n-placeholder="backups.policy_pre_placeholder" style="font-size: 0.85rem; width: 100%;">
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="backup-policy-pre-delay" style="font-size: 0.78rem;" data-i18n="tasks.pre_delay_label">Espera tras Pre-Comando (0–3600 s):</label>
+        <input type="number" id="backup-policy-pre-delay" class="form-input" min="0" max="3600" step="1" value="0" style="font-size: 0.85rem; width: 100%;">
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="backup-policy-post-command" style="font-size: 0.78rem;" data-i18n="tasks.post_cmd_label">Comando Posterior (RCON):</label>
+        <input type="text" id="backup-policy-post-command" class="form-input" maxlength="512" placeholder="ej: Broadcast Respaldo completado" data-i18n-placeholder="backups.policy_post_placeholder" style="font-size: 0.85rem; width: 100%;">
+      </div>
+    </div>
+
+    <div id="backup-policy-error" role="alert" style="display: none; margin-top: 12px; padding: 8px 12px; border-radius: 6px; font-size: 0.80rem; color: #ff7b72; background: rgba(248, 81, 73, 0.1); border: 1px solid rgba(248, 81, 73, 0.35);"></div>
+  </div>
+
+  <div class="table-container" style="overflow-x: auto;">
+    <table class="custom-table" style="width: 100%; border-collapse: collapse; text-align: left;">
       <thead>
         <tr>
-          <th>Nombre de Archivo</th>
-          <th>Tamaño</th>
-          <th>Fecha de Creación</th>
-          <th>Acciones</th>
+          <th data-i18n="backups.col_name">Nombre de Archivo</th>
+          <th data-i18n="backups.col_size">Tamaño</th>
+          <th data-i18n="backups.col_date">Fecha de Creación</th>
+          <th data-i18n="backups.col_actions">Acciones</th>
         </tr>
       </thead>
       <tbody id="backups-table-body">
         <tr>
-          <td colspan="4" class="table-empty">Cargando copias de seguridad...</td>
+          <td colspan="4" style="text-align: center; color: var(--text-dim); padding: 24px;" data-i18n="backups.loading">Cargando copias de seguridad...</td>
         </tr>
       </tbody>
     </table>
