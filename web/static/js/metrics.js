@@ -310,7 +310,14 @@
                 cache: "no-store",
                 credentials: "same-origin"
             });
-            if (!res || typeof res.json !== "function") return null;
+            if (res && res.status === 401) {
+                stopPolling();
+                if (typeof global.location !== "undefined" && global.location.pathname !== "/login") {
+                    global.location.href = "/login";
+                }
+                return null;
+            }
+            if (!res || !res.ok || typeof res.json !== "function") return null;
             const data = await res.json();
             applyMetrics(data);
             return data;
