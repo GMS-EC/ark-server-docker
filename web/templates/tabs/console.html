@@ -14,10 +14,10 @@
   <div class="stat-box">
     <div class="stat-label">
       <span data-i18n="console.stat_ram">RAM Servidor</span>
-      <span id="stat-mem-val">{{ metrics.ark_ram_gb }} GB</span>
+      <span id="stat-mem-val">{{ metrics.ark_ram_gb }} / {{ metrics.ram_total_gb }} GB</span>
     </div>
     <div class="progress-bar-bg">
-      <div class="progress-bar-fill" id="stat-mem-bar" style="width: {{ metrics.ram_percent }}%;"></div>
+      <div class="progress-bar-fill" id="stat-mem-bar" style="width: {{ metrics.app_ram_percent if metrics.app_ram_percent is defined else metrics.ram_percent }}%;"></div>
     </div>
     <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 2px;" data-i18n="console.stat_ram_sub">Consumo del proceso de ARK</div>
   </div>
@@ -25,10 +25,10 @@
   <div class="stat-box">
     <div class="stat-label">
       <span data-i18n="console.stat_disk">Almacenamiento en Disco</span>
-      <span id="stat-disk-val">{{ metrics.disk_used_gb }} / {{ metrics.disk_total_gb }} GB</span>
+      <span id="stat-disk-val">{% if metrics.disk_quota_gb and metrics.disk_quota_gb > 0 %}{{ metrics.app_disk_used_gb }} / {{ metrics.disk_quota_gb }} GB{% else %}{{ metrics.app_disk_used_gb if metrics.app_disk_used_gb is defined else metrics.disk_used_gb }} GB{% endif %}</span>
     </div>
     <div class="progress-bar-bg">
-      <div class="progress-bar-fill" id="stat-disk-bar" style="width: {{ metrics.disk_percent }}%;"></div>
+      <div class="progress-bar-fill" id="stat-disk-bar" style="width: {{ metrics.app_disk_percent if (metrics.disk_quota_gb and metrics.disk_quota_gb > 0) else 0 }}%;"></div>
     </div>
     <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 2px;" data-i18n="console.stat_disk_sub">Directorio de juego (/steamcmd/ark)</div>
   </div>

@@ -187,19 +187,30 @@
         const statusLower = statusStr.toLowerCase();
         const isOffline = statusStr.toUpperCase() === "OFFLINE";
 
+        // Formateo usando cuotas/límites configurados (CPU_LIMIT, MEM_LIMIT, DISK_QUOTA_GB)
+        const ramTotal = curr.ram_total_gb !== undefined ? curr.ram_total_gb : 0;
+        const arkRam = curr.ark_ram_gb !== undefined ? curr.ark_ram_gb : 0;
+        const ramPct = curr.app_ram_percent !== undefined ? curr.app_ram_percent : (curr.ram_percent !== undefined ? curr.ram_percent : 0);
+        const diskQuota = Number(curr.disk_quota_gb || 0);
+        const diskUsed = curr.app_disk_used_gb !== undefined ? curr.app_disk_used_gb : (curr.disk_used_gb !== undefined ? curr.disk_used_gb : 0);
+        const diskText = diskQuota > 0 ? `${diskUsed} / ${diskQuota} GB` : `${diskUsed} GB`;
+        const diskPct = diskQuota > 0
+            ? (curr.app_disk_percent !== undefined ? Number(curr.app_disk_percent) : 0)
+            : (curr.disk_percent !== undefined ? Number(curr.disk_percent) : 0);
+
         // Actualizar Tarjetas de Métricas
         setText("val-cpu", `${curr.cpu_percent !== undefined ? curr.cpu_percent : 0}%`);
-        setText("val-ram", `${curr.ram_used_gb !== undefined ? curr.ram_used_gb : 0} / ${curr.ram_total_gb !== undefined ? curr.ram_total_gb : 0} GB`);
-        setText("val-ark-ram", `${curr.ark_ram_gb !== undefined ? curr.ark_ram_gb : 0} GB`);
-        setText("val-disk", `${curr.disk_used_gb !== undefined ? curr.disk_used_gb : 0} / ${curr.disk_total_gb !== undefined ? curr.disk_total_gb : 0} GB`);
+        setText("val-ram", `${curr.app_ram_gb !== undefined ? curr.app_ram_gb : (curr.ram_used_gb || 0)} / ${ramTotal} GB`);
+        setText("val-ark-ram", ramTotal ? `${arkRam} / ${ramTotal} GB` : `${arkRam} GB`);
+        setText("val-disk", diskText);
 
         const valDiskPct = getEl("val-disk-pct");
-        if (valDiskPct && curr.disk_percent !== undefined) {
-            valDiskPct.textContent = `${curr.disk_percent}%`;
+        if (valDiskPct) {
+            valDiskPct.textContent = diskQuota > 0 ? `${diskPct.toFixed(1)}%` : "";
         }
         const valRamPct = getEl("val-ram-pct");
-        if (valRamPct && curr.ram_percent !== undefined) {
-            valRamPct.textContent = `${curr.ram_percent}%`;
+        if (valRamPct) {
+            valRamPct.textContent = `${Number(ramPct).toFixed(1)}%`;
         }
 
         // Actualizar Tarjeta de Supervivientes en Métricas
@@ -220,8 +231,8 @@
             : (rawUptime || "-");
         setText("top-server-uptime", uptimeText);
         setText("top-server-cpu", `${isOffline ? 0.0 : (curr.cpu_percent !== undefined ? curr.cpu_percent : 0)} %`);
-        setText("top-server-ark-memory", `${curr.ark_ram_gb !== undefined ? curr.ark_ram_gb : 0} GB`);
-        setText("top-server-disk", `${curr.disk_used_gb !== undefined ? curr.disk_used_gb : 0} / ${curr.disk_total_gb !== undefined ? curr.disk_total_gb : 0} GB`);
+        setText("top-server-ark-memory", ramTotal ? `${arkRam} / ${ramTotal} GB` : `${arkRam} GB`);
+        setText("top-server-disk", diskText);
         setText("top-server-players", `${pOnline} / ${pMax}`);
 
         // Header Status Pill (opcional / heredado)
@@ -237,26 +248,27 @@
             statCpuBar.style.width = `${Math.min(Math.max(cpuValToDisplay, 0), 100)}%`;
         }
 
+        const cpuLimitTxt = curr.cpu_limit_cores ? `Límite ${curr.cpu_limit_cores} vCPU` : `${curr.num_cores || "-"} vCPU`;
         const cpuSubtext = isOffline
-            ? t("metrics.cpu_idle", null, "Servidor inactivo (0.0%)")
+            ? t("metrics.cpu_idle_limit", { limit: cpuLimitTxt }, `Servidor inactivo (${cpuLimitTxt})`)
             : t(
-                "metrics.cpu_active",
-                { host: curr.host_cpu_percent || 0 },
-                `Carga Servidor ARK (Host: ${curr.host_cpu_percent || 0}%)`
+                "metrics.cpu_active_limit",
+                { limit: cpuLimitTxt },
+                `Carga Servidor ARK (${cpuLimitTxt})`
             );
         setText("stat-cpu-subtext", cpuSubtext);
         setText("val-cpu-subtext", cpuSubtext);
 
-        setText("stat-mem-val", `${curr.ark_ram_gb !== undefined ? curr.ark_ram_gb : 0} GB`);
+        setText("stat-mem-val", ramTotal ? `${arkRam} / ${ramTotal} GB` : `${arkRam} GB`);
         const statMemBar = getEl("stat-mem-bar");
-        if (statMemBar && statMemBar.style && curr.ram_percent !== undefined) {
-            statMemBar.style.width = `${Math.min(Math.max(Number(curr.ram_percent) || 0, 0), 100)}%`;
+        if (statMemBar && statMemBar.style) {
+            statMemBar.style.width = `${Math.min(Math.max(Number(ramPct) || 0, 0), 100)}%`;
         }
 
-        setText("stat-disk-val", `${curr.disk_used_gb !== undefined ? curr.disk_used_gb : 0} / ${curr.disk_total_gb !== undefined ? curr.disk_total_gb : 0} GB`);
+        setText("stat-disk-val", diskText);
         const statDiskBar = getEl("stat-disk-bar");
-        if (statDiskBar && statDiskBar.style && curr.disk_percent !== undefined) {
-            statDiskBar.style.width = `${Math.min(Math.max(Number(curr.disk_percent) || 0, 0), 100)}%`;
+        if (statDiskBar && statDiskBar.style) {
+            statDiskBar.style.width = `${Math.min(Math.max(diskQuota > 0 ? diskPct : 0, 0), 100)}%`;
         }
 
         // Banner anti-OOM (#ram-alert-banner)
