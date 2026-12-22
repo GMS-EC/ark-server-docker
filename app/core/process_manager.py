@@ -813,21 +813,12 @@ class ProcessManager:
         finally:
             sock.close()
 
-    def _check_tcp_port(self, host: str = "127.0.0.1", port: Optional[int] = None, timeout: float = 1.5) -> bool:
-        """Verifica si un puerto TCP (p. ej. RCON) acepta conexiones."""
-        if not port:
-            return False
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(timeout)
-        try:
-            return sock.connect_ex((host, int(port))) == 0
-        except Exception:
-            return False
-        finally:
-            sock.close()
-
     async def is_server_ready(self, instance_id: Optional[str] = None) -> bool:
-        """Comprueba si el servidor de ARK está 100% listo para que los jugadores se conecten."""
+        """Comprueba si el servidor de ARK responde realmente a Steam Query (A2S_INFO 0x49).
+
+        Exige respuesta A2S_INFO para garantizar que Steam y los jugadores ya pueden detectar
+        y conectarse al servidor. RCON se conecta como best-effort sin bloquear la apertura.
+        """
         rt = self._get_runtime(instance_id)
         if rt.is_simulation:
             if rt.started_at and (time.time() - rt.started_at > 6):
@@ -835,35 +826,40 @@ class ProcessManager:
 
         loop = asyncio.get_running_loop()
 
-        query_ok = await loop.run_in_executor(None, self._check_steam_query, "127.0.0.1", rt.query_port, 2.0)
-        if not query_ok and rt.rcon_host and rt.rcon_host != "127.0.0.1":
-            query_ok = await loop.run_in_executor(None, self._check_steam_query, rt.rcon_host, rt.query_port, 2.0)
+        probe_hosts = ["127.0.0.1"]
+        if rt.rcon_host and rt.rcon_host not in probe_hosts:
+            probe_hosts.append(rt.rcon_host)
+        try:
+            container_ip = socket.gethostbyname(socket.gethostname())
+            if container_ip and container_ip not in probe_hosts:
+                probe_hosts.append(container_ip)
+        except Exception:
+            pass
 
-        rcon_ok = False
+        query_ok = False
+        for host in probe_hosts:
+            query_ok = await loop.run_in_executor(None, self._check_steam_query, host, rt.query_port, 2.0)
+            if query_ok:
+                break
+
+        if not query_ok:
+            return False
+
+        # Steam Query (A2S_INFO) ya responde: intentar enlazar RCON sin bloquear el paso a RUNNING
         if settings.rcon_enabled and rt.rcon:
             try:
-                rcon_ok = bool(await rt.rcon.connect(timeout=2.0))
+                await rt.rcon.connect(timeout=2.0)
             except Exception:
-                rcon_ok = False
+                pass
 
-        if query_ok or rcon_ok:
-            return True
-
-        # Si arkmanager ya reportó 'Server is up', aceptar también si el puerto RCON TCP ya está abierto
-        if getattr(rt, "server_up_detected", False) and rt.rcon_port:
-            tcp_ok = await loop.run_in_executor(None, self._check_tcp_port, "127.0.0.1", rt.rcon_port, 1.5)
-            if tcp_ok:
-                return True
-
-        return False
+        return True
 
     async def _watch_server_readiness(self, runtime: Optional[InstanceRuntime] = None):
-        """Monitorea hasta que ShooterGameServer responda a Steam Query/RCON o confirme 'Server is up'."""
+        """Monitorea hasta que ShooterGameServer responda a Steam Query (A2S_INFO)."""
         rt = runtime or self._get_runtime()
         iid = rt.instance_id
         start_time = time.time()
         last_heartbeat = start_time
-        server_up_seen_at: Optional[float] = None
         await self.broadcast_log(
             "[ARK Server Manager] [INFO] Monitor de disponibilidad activo. Verificando inicio de ShooterGameServer...",
             instance_id=iid,
@@ -877,30 +873,19 @@ class ProcessManager:
             now = time.time()
             elapsed_sec = int(now - start_time)
 
-            if getattr(rt, "server_up_detected", False) and server_up_seen_at is None:
-                server_up_seen_at = now
-
             is_ready = await self.is_server_ready(instance_id=iid)
-
-            # Fallback seguro: si arkmanager ya confirmó 'Server is up' hace >= 15s y el proceso sigue vivo,
-            # no dejar el panel atascado en STARTING por falta de respuesta UDP/RCON en loopback.
-            if not is_ready and server_up_seen_at is not None and (now - server_up_seen_at >= 15.0):
-                is_ready = True
-                await self.broadcast_log(
-                    "[ARK Server Manager] [WARN] 'Server is up' confirmado por arkmanager; marcando servidor como ONLINE (Steam Query/RCON local no respondió en 15s).",
-                    instance_id=iid,
-                )
 
             if is_ready:
                 rt.status = "RUNNING"
                 if not rt.started_at:
                     rt.started_at = now
+                rcon_state = "Activo" if (rt.rcon and getattr(rt.rcon, "connected", False)) else "No autenticado"
                 await self.broadcast_log("========================================================================", instance_id=iid)
                 await self.broadcast_log("[ARK Server Manager] [OK] ¡SERVIDOR DE ARK 100% ONLINE Y DISPONIBLE!", instance_id=iid)
                 await self.broadcast_log(f"[ARK Server Manager] Nombre de Sesión: {rt.session_name}", instance_id=iid)
                 await self.broadcast_log(f"[ARK Server Manager] Mapa: {rt.map_name} | Puerto de Juego: {rt.server_port} (UDP)", instance_id=iid)
                 await self.broadcast_log(
-                    f"[ARK Server Manager] Steam Query: {rt.query_port} (Activo) | RCON: {rt.rcon_port} (Activo) | Supervivientes: 0/{rt.max_players}",
+                    f"[ARK Server Manager] Steam Query: {rt.query_port} (Activo) | RCON: {rt.rcon_port} ({rcon_state}) | Supervivientes: 0/{rt.max_players}",
                     instance_id=iid,
                 )
                 await self.broadcast_log(f"[ARK Server Manager] Tiempo total de carga: {elapsed_sec // 60}m {elapsed_sec % 60}s.", instance_id=iid)
