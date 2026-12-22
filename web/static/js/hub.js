@@ -682,6 +682,15 @@
     deleteInstance: deleteInstanceFromHub,
     openEditModal: openEditModal,
     closeEditModal: closeEditModal,
+    syncFromPayload: function (data) {
+      if (!data) return;
+      state.instances = Array.isArray(data.instances) ? data.instances : [];
+      if (Array.isArray(data.maps)) state.maps = data.maps;
+      if (data.cluster_id) state.clusterId = data.cluster_id;
+      syncInstanceSelectOptions();
+      syncSummaryKpis(data);
+      renderHubCards();
+    },
     setSearchQuery: function (q) {
       state.searchQuery = String(q || "");
       renderHubCards();
