@@ -172,7 +172,7 @@ El comprobador de salud integrado verifica periódicamente que el proceso de ARK
 ##### ⚠️ Servidores en Disco Duro Mecánico (HDD) o con Mods Pesados:
 Si tu servidor se ejecuta desde un disco HDD mecánico o tiene varios mods de Steam instalados, la carga inicial puede tardar entre **15 y 25 minutos**.
 - Durante la carga, Docker puede mostrar temporalmente el estado en **rojo (unhealthy)** si el período de inicio (`start_period`) es inferior a lo que tarda el disco en leer los archivos.
-- **Solución:** Agrega o ajusta la sección `healthcheck` en tu `docker-compose.yml` (o en CasaOS / Portainer) para otorgar un período de inicio más holgado:
+- **Solución:** Agrega o ajusta la sección `healthcheck` en tu `docker-compose.yml` (o en tu panel de contenedores) para otorgar un período de inicio más holgado:
 
 ```yaml
     healthcheck:
@@ -390,7 +390,7 @@ The built-in health check periodically verifies that the ARK process and network
 ##### ⚠️ Mechanical Hard Drives (HDD) or Heavy Mod Packs:
 If your server runs on a mechanical HDD or loads multiple Steam Workshop mods, initial startup can take **15 to 25 minutes**.
 - During startup, Docker might temporarily mark the container status as **unhealthy** if the `start_period` is shorter than the disk read time.
-- **Solution:** Add or customize the `healthcheck` section in your `docker-compose.yml` (or in CasaOS / Portainer settings) to grant a generous start period:
+- **Solution:** Add or customize the `healthcheck` section in your `docker-compose.yml` (or in your container manager settings) to grant a generous start period:
 
 ```yaml
     healthcheck:

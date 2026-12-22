@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **MFA (2FA TOTP), Recovery Codes, Passkeys (WebAuthn) & Active Sessions**: Added `app/core/mfa.py` and `app/routers/account.py` supporting RFC 6238 TOTP with anti-replay (`totp_last_step`), offline SVG QR codes, HMAC-hashed one-time recovery codes, WebAuthn/Passkey registration and login, active session tracking/revocation (`user_sessions`, `user_passkeys`), and a **"Clear closed"** action (`POST /api/auth/sessions/clear-revoked`) with bounded scroll in the account modal.
 - **Admin Notifications & Email Delivery**: Added `app/core/admin_notifications.py`, `app/core/mailer.py`, `app/routers/notifications.py`, `web/templates/tabs/notifications.html`, and `web/static/js/notifications.js`.
 - **Live System Monitor Tab & Cluster Guide**: Added `web/templates/tabs/monitor.html`, `web/static/js/monitor.js`, and `Documents/cluster-guide.md`.
-- **Hub Quick KPIs, Unified Instance Actions & Guided Playit.gg Setup**: Added global CPU/RAM/disk/server KPI cards, live search, SQLite DB backup download, per-card start/stop/restart/edit/delete controls, dual Query/Game public domain fields, live Playit.gg port mismatch check with 1-click sync, and an auto-generated Docker/CasaOS port snippet inside the **Edit Instance** modal.
+- **Hub Quick KPIs, Unified Instance Actions & Guided Playit.gg Setup**: Added global CPU/RAM/disk/server KPI cards, live search, SQLite DB backup download, per-card start/stop/restart/edit/delete controls, dual Query/Game public domain fields, live Playit.gg port mismatch check with 1-click sync, and an auto-generated Docker Compose port snippet inside the **Edit Instance** modal.
 - **Automated GitHub Releases**: Updated `.github/workflows/docker-publish.yml` to automatically read the latest version from `CHANGELOG.md`, create/push the corresponding `vX.Y.Z` git tag, and publish the GitHub Release on pushes to `main`.
 
 ### Changed
@@ -124,7 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Data Protection**: Automatic `AltSaveDir` isolation for all cluster maps to prevent map overwrite or accidental data loss.
 
 ### Fixed
-- **Container Cgroups RAM Limit**: Accurately detects container RAM limits via cgroups v1/v2 rather than host system RAM, reflecting Docker/CasaOS resource boundaries.
+- **Container Cgroups RAM Limit**: Accurately detects container RAM limits via cgroups v1/v2 rather than host system RAM, reflecting Docker resource boundaries.
 - **ShooterGameServer Live Process RAM**: Direct inspection of the ShooterGameServer process RSS instead of the arkmanager bash wrapper PID, showing true server memory consumption.
 - **Top Banner Metric Alignment**: Fixed .overview-item layout to keep values closely paired with their respective labels.
 - **Server Readiness Console Notification**: Real-time socket and RCON probe broadcasting [OK] ¡SERVIDOR DE ARK 100% ONLINE Y DISPONIBLE! in the terminal upon complete boot.
