@@ -308,12 +308,12 @@
               <ol style="margin: 0 0 2px 18px; padding: 0; display: flex; flex-direction: column; gap: 5px;">
                 <li>Crea <strong>2 túneles UDP</strong> en Playit: <strong>Juego</strong> (ej. <code>arkg.dominio.com:44565</code>) y <strong>Query</strong> (ej. <code>arkq.dominio.com:44533</code>).</li>
                 <li>Pon en <strong>Puerto Juego (UDP)</strong> el <strong>mismo puerto público</strong> que asignó Playit al túnel de juego y úsalo también como <em>Local Port</em> en Playit.</li>
-                <li>En Docker/CasaOS: si usas red <strong>host</strong> (Linux/CasaOS) no mapeas nada; si usas red <strong>bridge</strong>, expón los puertos de abajo.</li>
+                <li>En Docker: si usas red <strong>host</strong> (Linux) no mapeas nada; si usas red <strong>bridge</strong>, expón los puertos de abajo.</li>
                 <li>Apunta el túnel <strong>Query</strong> al puerto Query del anfitrión y conecta desde Steam Favoritos usando el <strong>Dominio Query</strong>.</li>
               </ol>
               <div style="margin-top: 2px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-main); padding: 8px 10px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
-                  <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-dim);">Puertos Docker Compose / CasaOS (modo bridge):</span>
+                  <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-dim);">Puertos Docker Compose (modo bridge):</span>
                   <button type="button" class="btn btn-outline" id="btn-copy-playit-ports" style="padding: 2px 8px; font-size: 0.72rem;">Copiar</button>
                 </div>
                 <pre id="edit-playit-compose-snippet" style="margin: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-main); white-space: pre-wrap; user-select: all;"></pre>

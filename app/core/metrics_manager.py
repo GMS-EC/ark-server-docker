@@ -452,7 +452,7 @@ class MetricsManager:
         vm = psutil.virtual_memory()
         cpu_pct = psutil.cpu_percent(interval=None)
 
-        # 1. Medir memoria del contenedor respetando cgroups (límites de Docker / CasaOS)
+        # 1. Medir memoria del contenedor respetando cgroups (límites de Docker)
         cgroup_limit = get_cgroup_memory_limit()
         cgroup_usage = get_cgroup_memory_usage()
 

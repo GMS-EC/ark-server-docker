@@ -13,7 +13,7 @@ services:
     cpus: ${CPU_LIMIT:-4.0}
     mem_limit: ${MEM_LIMIT:-8g}
     # Modo bridge por defecto (compatible con IP directa, Windows/macOS y reverse proxies).
-    # En Linux / CasaOS (especialmente con Playit.gg o varios mapas en clúster), puedes
+    # En Linux (especialmente con Playit.gg o varios mapas en clúster), puedes
     # descomentar `network_mode: host`, comentar `ports:` y ajustar `PANEL_PORT` en `environment:`.
     # network_mode: host
     ports:
