@@ -58,7 +58,7 @@
         <span class="overview-label" data-i18n="banner.map_disk_label">Mapa / Disco:</span>
         <span class="overview-val">
           <span id="top-server-map" style="color: var(--accent-info); margin-right: 6px;">{{ world }}</span>
-          <span id="top-server-disk">{{ metrics.disk_used_gb }} / {{ metrics.disk_total_gb }} GB</span>
+          <span id="top-server-disk">{% if metrics.disk_quota_gb and metrics.disk_quota_gb > 0 %}{{ metrics.app_disk_used_gb }} / {{ metrics.disk_quota_gb }} GB{% else %}{{ metrics.app_disk_used_gb if metrics.app_disk_used_gb is defined else metrics.disk_used_gb }} GB{% endif %}</span>
         </span>
       </div>
       <div class="overview-item" style="display: flex; align-items: center; justify-content: space-between;">

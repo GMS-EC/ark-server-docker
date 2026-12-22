@@ -384,8 +384,17 @@ function hydrateFromSsrPayloads() {
         if (stats.metrics && typeof stats.metrics === "object") {
             if (stats.metrics.uptime_formatted) setTxt("top-server-uptime", stats.metrics.uptime_formatted);
             if (stats.metrics.cpu_percent !== undefined) setTxt("top-server-cpu", `${stats.metrics.cpu_percent} %`);
-            if (stats.metrics.ark_ram_gb !== undefined) setTxt("top-server-ark-memory", `${stats.metrics.ark_ram_gb} GB`);
-            if (stats.metrics.disk_used_gb !== undefined && stats.metrics.disk_total_gb !== undefined) {
+            if (stats.metrics.ark_ram_gb !== undefined) {
+                const ramTot = stats.metrics.ram_total_gb;
+                setTxt("top-server-ark-memory", ramTot ? `${stats.metrics.ark_ram_gb} / ${ramTot} GB` : `${stats.metrics.ark_ram_gb} GB`);
+            }
+            const appDisk = stats.metrics.app_disk_used_gb;
+            const diskQuota = Number(stats.metrics.disk_quota_gb || 0);
+            if (appDisk !== undefined && diskQuota > 0) {
+                setTxt("top-server-disk", `${appDisk} / ${diskQuota} GB`);
+            } else if (appDisk !== undefined) {
+                setTxt("top-server-disk", `${appDisk} GB`);
+            } else if (stats.metrics.disk_used_gb !== undefined && stats.metrics.disk_total_gb !== undefined) {
                 setTxt("top-server-disk", `${stats.metrics.disk_used_gb} / ${stats.metrics.disk_total_gb} GB`);
             }
         }
