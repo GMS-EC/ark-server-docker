@@ -234,7 +234,7 @@
     const q = (state.searchQuery || "").trim().toLowerCase();
     const visibleInstances = q
       ? state.instances.filter(function (inst) {
-          const hay = [inst.name, inst.map, inst.world, inst.id, inst.public_address].join(" ").toLowerCase();
+          const hay = [inst.name, inst.map, inst.world, inst.id, inst.public_address, inst.public_game_address].join(" ").toLowerCase();
           return hay.indexOf(q) !== -1;
         })
       : state.instances;
@@ -261,6 +261,7 @@
       const playersOnline = Number(inst.players_online) || 0;
       const ramGb = Number(inst.ram_gb) || 0;
       const publicAddr = (inst.public_address || "").trim();
+      const publicGameAddr = (inst.public_game_address || "").trim();
       const connectStr = publicAddr || (host + ":" + queryPort);
       const safeId = esc(inst.id);
       const safeName = esc(displayName);
@@ -295,9 +296,14 @@
             "</div>" +
           "</div>" +
 
-          '<div class="hub-card-addr" style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">' +
-            '<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + esc(connectStr) + "</span>" +
-            '<button type="button" class="btn btn-outline" data-hub-action="copy" data-query-port="' + esc(queryPort) + '" data-public-address="' + esc(publicAddr) + '" style="padding: 2px 7px; font-size: 0.68rem;">' + esc(tr("btn.copy", null, "Copiar")) + "</button>" +
+          '<div class="hub-card-addr" style="display: flex; flex-direction: column; gap: 4px;">' +
+            '<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;">' +
+              '<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Query / Steam">' + esc(connectStr) + "</span>" +
+              '<button type="button" class="btn btn-outline" data-hub-action="copy" data-query-port="' + esc(queryPort) + '" data-public-address="' + esc(publicAddr) + '" style="padding: 2px 7px; font-size: 0.68rem;">' + esc(tr("btn.copy", null, "Copiar")) + "</button>" +
+            "</div>" +
+            (publicGameAddr
+              ? '<div style="font-size: 0.69rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Game Port (UDP)">Juego: ' + esc(publicGameAddr) + "</div>"
+              : "") +
           "</div>" +
 
           '<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.76rem; color: var(--text-muted);">' +
@@ -540,6 +546,8 @@
     document.getElementById("edit-inst-query-port").value = inst.query_port || 27015;
     document.getElementById("edit-inst-rcon-port").value = inst.rcon_port || 27020;
     document.getElementById("edit-inst-public-address").value = inst.public_address || "";
+    const gameAddrEl = document.getElementById("edit-inst-public-game-address");
+    if (gameAddrEl) gameAddrEl.value = inst.public_game_address || "";
     document.getElementById("edit-inst-max-players").value = inst.max_players || 20;
     document.getElementById("edit-inst-server-pwd").value = "";
     document.getElementById("edit-inst-rcon-pwd").value = "";
@@ -560,6 +568,7 @@
       name: (document.getElementById("edit-inst-name").value || "").trim(),
       session_name: (document.getElementById("edit-inst-session-name").value || "").trim(),
       public_address: (document.getElementById("edit-inst-public-address").value || "").trim(),
+      public_game_address: (document.getElementById("edit-inst-public-game-address")?.value || "").trim(),
       max_players: Number(document.getElementById("edit-inst-max-players").value)
     };
     const nextGamePort = Number(document.getElementById("edit-inst-server-port").value);

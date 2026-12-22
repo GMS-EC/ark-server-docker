@@ -23,7 +23,7 @@
   </div>
 
   <!-- Parámetros Principales de Conexión -->
-  <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px;">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
     <div class="form-group" style="margin-bottom: 0;">
       <label class="form-label" for="webhook-url" data-i18n="webhooks.url_label">Discord Webhook URL</label>
       <input type="text" id="webhook-url" class="form-input" placeholder="https://discord.com/api/webhooks/..." data-i18n-placeholder="webhooks.url_placeholder" style="font-family: var(--font-mono); font-size: 0.85rem; width: 100%;">
@@ -57,7 +57,7 @@
     <style>
       .wh-event-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
         gap: 12px;
       }
       .wh-event-card {

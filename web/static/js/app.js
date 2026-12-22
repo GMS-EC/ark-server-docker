@@ -1358,6 +1358,8 @@ async function openAddInstanceModal() {
 
     const pubAddrInput = document.getElementById("add-inst-public-address");
     if (pubAddrInput) pubAddrInput.value = "";
+    const pubGameAddrInput = document.getElementById("add-inst-public-game-address");
+    if (pubGameAddrInput) pubGameAddrInput.value = "";
 
     modal.style.display = "flex";
 }
@@ -1415,6 +1417,7 @@ async function submitNewInstance() {
     const max_players = parseInt(document.getElementById("add-inst-players").value) || 20;
     const alt_save_dir = document.getElementById("add-inst-altsave").value.trim() || map;
     const public_address = (document.getElementById("add-inst-public-address")?.value || "").trim();
+    const public_game_address = (document.getElementById("add-inst-public-game-address")?.value || "").trim();
 
     if (!name) {
         showToast("Por favor ingresa un nombre para el servidor.", "error");
@@ -1429,7 +1432,8 @@ async function submitNewInstance() {
         rcon_port: rcon_port,
         max_players: max_players,
         alt_save_dir: alt_save_dir,
-        public_address: public_address
+        public_address: public_address,
+        public_game_address: public_game_address
     };
 
     try {

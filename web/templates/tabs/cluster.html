@@ -11,7 +11,7 @@
       </p>
     </div>
     <div class="hub-header-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-      <input type="search" id="hub-search-input" class="form-input" placeholder="Buscar servidor..." data-i18n-placeholder="hub.search_placeholder" style="width: 190px; padding: 6px 11px; font-size: 0.82rem; height: 34px;" oninput="if (window.ArkHub && window.ArkHub.setSearchQuery) { window.ArkHub.setSearchQuery(this.value); }">
+      <input type="search" id="hub-search-input" class="form-input" placeholder="Buscar servidor..." data-i18n-placeholder="hub.search_placeholder" style="flex: 1 1 180px; min-width: 150px; max-width: 240px; padding: 6px 11px; font-size: 0.82rem; height: 34px;" oninput="if (window.ArkHub && window.ArkHub.setSearchQuery) { window.ArkHub.setSearchQuery(this.value); }">
       <button type="button" class="btn btn-outline" id="btn-hub-refresh" onclick="if (window.ArkHub) { window.ArkHub.loadHubCards(true); } else if (typeof loadClusterInstances === 'function') { loadClusterInstances(); }" style="padding: 7px 14px; font-size: 0.82rem;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         <span data-i18n="hub.refresh">Actualizar</span>

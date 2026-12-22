@@ -4075,4 +4075,30 @@ textarea.form-input:focus {
     justify-content: center;
     width: 100%;
   }
+
+  .hub-panel {
+    padding: 16px 14px !important;
+  }
+
+  .hub-header-actions {
+    width: 100%;
+  }
+
+  #hub-search-input {
+    max-width: none !important;
+    flex: 1 1 100% !important;
+  }
+
+  .modal-box,
+  .modal-dialog-box {
+    width: calc(100vw - 20px) !important;
+    max-height: 92vh;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
 }

@@ -48,6 +48,7 @@ class ClusterInstanceCreateRequest(BaseModel):
     max_players: Optional[int] = Field(default=None, ge=1, le=500)
     alt_save_dir: Optional[str] = None
     public_address: Optional[str] = Field(default=None, max_length=255)
+    public_game_address: Optional[str] = Field(default=None, max_length=255)
 
 
 class ClusterInstanceUpdateRequest(BaseModel):
@@ -61,6 +62,7 @@ class ClusterInstanceUpdateRequest(BaseModel):
     query_port: Optional[int] = Field(default=None, ge=1, le=65535)
     rcon_port: Optional[int] = Field(default=None, ge=1, le=65535)
     public_address: Optional[str] = Field(default=None, max_length=255)
+    public_game_address: Optional[str] = Field(default=None, max_length=255)
 
 
 class ClusterRatesSyncRequest(BaseModel):
@@ -243,14 +245,15 @@ async def api_cluster_instances(request: Request):
 async def api_cluster_instance_create(req: ClusterInstanceCreateRequest):
     payload = req.model_dump()
     payload["alt_save_dir"] = _validate_alt_save_dir(payload.get("alt_save_dir"), payload.get("map", "TheIsland"))
-    if payload.get("public_address") is not None:
-        raw_addr = str(payload["public_address"]).strip()
-        if any(ch in raw_addr for ch in ("\r", "\n", "\x00", " ")):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Dirección pública (Playit.gg / Dominio) inválida: no se permiten espacios ni saltos de línea.",
-            )
-        payload["public_address"] = raw_addr
+    for addr_key in ("public_address", "public_game_address"):
+        if payload.get(addr_key) is not None:
+            raw_addr = str(payload[addr_key]).strip()
+            if any(ch in raw_addr for ch in ("\r", "\n", "\x00", " ")):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Dirección pública (Playit.gg / Dominio) inválida: no se permiten espacios ni saltos de línea.",
+                )
+            payload[addr_key] = raw_addr
     res = cluster_manager.create_instance(payload)
     if res.get("success"):
         activity_manager.log("Clúster", f"Nuevo mapa añadido al clúster: {req.name} ({req.map})")
@@ -263,14 +266,15 @@ async def api_cluster_instance_create(req: ClusterInstanceCreateRequest):
 async def api_cluster_instance_update(instance_id: str, req: ClusterInstanceUpdateRequest):
     safe_id = _validate_instance_id(instance_id)
     update_data = req.model_dump(exclude_unset=True)
-    if "public_address" in update_data and update_data["public_address"] is not None:
-        raw_addr = str(update_data["public_address"]).strip()
-        if any(ch in raw_addr for ch in ("\r", "\n", "\x00", " ")):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Dirección pública (Playit.gg / Dominio) inválida: no se permiten espacios ni saltos de línea.",
-            )
-        update_data["public_address"] = raw_addr
+    for addr_key in ("public_address", "public_game_address"):
+        if addr_key in update_data and update_data[addr_key] is not None:
+            raw_addr = str(update_data[addr_key]).strip()
+            if any(ch in raw_addr for ch in ("\r", "\n", "\x00", " ")):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Dirección pública (Playit.gg / Dominio) inválida: no se permiten espacios ni saltos de línea.",
+                )
+            update_data[addr_key] = raw_addr
     res = cluster_manager.update_instance(safe_id, update_data)
     if res.get("success"):
         activity_manager.log("Clúster", f"Instancia {safe_id} actualizada")
