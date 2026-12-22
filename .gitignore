@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Server data (created at runtime, should not be versioned)
+# Server data
 steamcmd/
 ark-backups/
 clusters/

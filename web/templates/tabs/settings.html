@@ -1,34 +1,34 @@
-<!-- TAB: CONFIGURACIÓN & MULTIPLICADORES (Dockraft Style) -->
+<!-- TAB: CONFIGURACIÓN & MULTIPLICADORES -->
 <div class="card">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 14px; flex-wrap: wrap; gap: 10px;">
     <div>
       <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: #f0f6fc; display: flex; align-items: center; gap: 8px;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Configuraciones del Servidor de ARK</span>
+        <span data-i18n="settings.title">Configuraciones del Servidor de ARK</span>
       </h2>
-      <p style="margin: 4px 0 0 0; color: var(--text-dim); font-size: 0.85rem;">
+      <p style="margin: 4px 0 0 0; color: var(--text-dim); font-size: 0.85rem;" data-i18n="settings.subtitle">
         Control visual de directivas de GameUserSettings.ini, Game.ini y parámetros de ejecución.
       </p>
     </div>
     <button class="btn btn-primary" onclick="saveSettings()" style="padding: 6px 16px; font-size: 0.84rem;">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-      <span>Guardar Cambios</span>
+      <span data-i18n="settings.btn_save">Guardar Cambios</span>
     </button>
   </div>
 
   <form id="ark-settings-form" onsubmit="saveSettings(event)">
-    <h3 style="font-size: 0.95rem; font-weight: 600; color: #58a6ff; margin-bottom: 14px;">Identidad & Acceso</h3>
+    <h3 style="font-size: 0.95rem; font-weight: 600; color: #58a6ff; margin-bottom: 14px;" data-i18n="settings.section_identity">Identidad & Acceso</h3>
     
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
       <div class="form-group">
-        <label class="form-label" for="cfg-session-name">Nombre de la Sesión</label>
-        <input type="text" id="cfg-session-name" class="form-input" placeholder="Mi Servidor ARK">
+        <label class="form-label" for="cfg-session-name" data-i18n="settings.session_name">Nombre de la Sesión</label>
+        <input type="text" id="cfg-session-name" class="form-input" placeholder="Mi Servidor ARK" data-i18n-placeholder="settings.session_name_placeholder">
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-world">Mapa Principal (World)</label>
+        <label class="form-label" for="cfg-world" data-i18n="settings.world">Mapa Principal (World)</label>
         <select id="cfg-world" class="form-select">
-          <option value="TheIsland">The Island (Oficial)</option>
+          <option value="TheIsland">The Island</option>
           <option value="TheCenter">The Center</option>
           <option value="ScorchedEarth_P">Scorched Earth</option>
           <option value="Ragnarok">Ragnarok</option>
@@ -44,88 +44,88 @@
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-server-pass">Contraseña de Acceso (Opcional)</label>
-        <input type="text" id="cfg-server-pass" class="form-input" placeholder="Dejar vacío para público">
+        <label class="form-label" for="cfg-server-pass" data-i18n="settings.server_pass">Contraseña de Acceso (Opcional)</label>
+        <input type="text" id="cfg-server-pass" class="form-input" placeholder="Dejar vacío para público" data-i18n-placeholder="settings.server_pass_placeholder">
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-admin-pass">Contraseña Admin (Cheats & RCON)</label>
-        <input type="text" id="cfg-admin-pass" class="form-input" placeholder="adminpass">
-        <small style="color: var(--text-dim); font-size: 0.73rem; display: block; margin-top: 4px;">Usada para <code>enablecheats &lt;password&gt;</code> en el juego y RCON.</small>
+        <label class="form-label" for="cfg-admin-pass" data-i18n="settings.admin_pass">Contraseña Admin (Cheats & RCON)</label>
+        <input type="text" id="cfg-admin-pass" class="form-input" placeholder="adminpass" data-i18n-placeholder="settings.admin_pass_placeholder">
+        <small style="color: var(--text-dim); font-size: 0.73rem; display: block; margin-top: 4px;" data-i18n="settings.admin_pass_hint">Usada para enablecheats &lt;password&gt; en el juego y RCON.</small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-max-players">Límite Máximo de Supervivientes</label>
+        <label class="form-label" for="cfg-max-players" data-i18n="settings.max_players">Límite Máximo de Supervivientes</label>
         <input type="number" id="cfg-max-players" class="form-input" min="1" max="100" value="20">
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-autostart-server">Autoinicio del Servidor de ARK</label>
+        <label class="form-label" for="cfg-autostart-server" data-i18n="settings.autostart_label">Autoinicio del Servidor de ARK</label>
         <select id="cfg-autostart-server" class="form-select">
-          <option value="true">Activado (Arrancar ARK al abrir el contenedor)</option>
-          <option value="false">Desactivado (Solo encender manualmente desde la web)</option>
+          <option value="true" data-i18n="settings.autostart_on">Activado (Arrancar ARK al abrir el contenedor)</option>
+          <option value="false" data-i18n="settings.autostart_off">Desactivado (Solo encender manualmente desde la web)</option>
         </select>
       </div>
     </div>
 
     <h3 style="font-size: 0.95rem; font-weight: 600; color: #3fb950; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-      <span>Multiplicadores de Jugabilidad (Rates)</span>
+      <span data-i18n="settings.section_rates">Multiplicadores de Jugabilidad (Rates)</span>
     </h3>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
       <div class="form-group">
-        <label class="form-label" for="cfg-xp">Multiplicador XP</label>
+        <label class="form-label" for="cfg-xp" data-i18n="settings.xp_multiplier">Multiplicador XP</label>
         <input type="number" step="0.5" id="cfg-xp" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.xp_hint">
           Mayor valor = más experiencia obtenida por acción (ej: 2.0 = doble de XP).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-taming">Velocidad de Tameo</label>
+        <label class="form-label" for="cfg-taming" data-i18n="settings.taming_speed">Velocidad de Tameo</label>
         <input type="number" step="0.5" id="cfg-taming" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.taming_hint">
           Mayor valor = dinosaurios domesticados más rápido (ej: 3.0 = triple de veloz).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-harvest">Cantidad de Cosecha</label>
+        <label class="form-label" for="cfg-harvest" data-i18n="settings.harvest_label">Cantidad de Cosecha</label>
         <input type="number" step="0.5" id="cfg-harvest" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.harvest_hint">
           Mayor valor = más materiales recolectados por golpe (ej: 2.0 = el doble de recursos).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-hatch">Incubación de Huevos</label>
+        <label class="form-label" for="cfg-hatch" data-i18n="settings.hatch_label">Incubación de Huevos</label>
         <input type="number" step="0.5" id="cfg-hatch" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.hatch_hint">
           Mayor valor = huevos fertilizados eclosionan en menos tiempo (ej: 5.0 = 5x más veloz).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-mature">Maduración de Crías</label>
+        <label class="form-label" for="cfg-mature" data-i18n="settings.mature_label">Maduración de Crías</label>
         <input type="number" step="0.5" id="cfg-mature" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.mature_hint">
           Mayor valor = los bebés crecen a adulto más rápido (ej: 5.0 = crecen 5 veces más rápido).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-mating">Intervalo Apareamiento</label>
+        <label class="form-label" for="cfg-mating" data-i18n="settings.mating_label">Intervalo Apareamiento</label>
         <input type="number" step="0.1" id="cfg-mating" class="form-input" value="1.0">
-        <small style="color: #e3b341; font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
-          ⚠️ <strong>Menor valor</strong> = menos tiempo de espera para volver a aparear (ej: 0.2 = 80% menos espera).
+        <small style="color: #e3b341; font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.mating_hint">
+          Menor valor = menos tiempo de espera para volver a aparear (ej: 0.2 = 80% menos espera).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-crafting">Velocidad de Crafteo</label>
+        <label class="form-label" for="cfg-crafting" data-i18n="settings.crafting_label">Velocidad de Crafteo</label>
         <input type="number" step="0.5" id="cfg-crafting" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.crafting_hint">
           Mayor valor = creación acelerada de recetas y objetos en inventario y mesas.
         </small>
       </div>
@@ -133,123 +133,154 @@
 
     <h3 style="font-size: 0.95rem; font-weight: 600; color: #f0883e; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-      <span>Ciclo de Día y Noche (Duración del Tiempo)</span>
+      <span data-i18n="settings.section_daycycle">Ciclo de Día y Noche (Duración del Tiempo)</span>
     </h3>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
       <div class="form-group">
-        <label class="form-label" for="cfg-day-cycle">Escala Ciclo Completo (DayCycleSpeedScale)</label>
+        <label class="form-label" for="cfg-day-cycle" data-i18n="settings.day_cycle_label">Escala Ciclo Completo (DayCycleSpeedScale)</label>
         <input type="number" step="0.1" id="cfg-day-cycle" class="form-input" value="1.0">
-        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
-          Velocidad general del ciclo 24h. <strong>Menor valor</strong> = el día completo (día + noche) dura más tiempo real.
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.day_cycle_hint">
+          Velocidad general del ciclo 24h. Menor valor = el día completo (día + noche) dura más tiempo real.
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-day-time">Velocidad del Día (DayTimeSpeedScale)</label>
+        <label class="form-label" for="cfg-day-time" data-i18n="settings.day_time_label">Velocidad del Día (DayTimeSpeedScale)</label>
         <input type="number" step="0.1" id="cfg-day-time" class="form-input" value="1.0">
-        <small style="color: #38bdf8; font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
-          ☀️ <strong>Menor valor</strong> = el DÍA dura más tiempo real (ej: 0.5 = el día dura el doble de horas reales).
+        <small style="color: #38bdf8; font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.day_time_hint">
+          Menor valor = el DÍA dura más tiempo real (ej: 0.5 = el día dura el doble de horas reales).
         </small>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-night-time">Velocidad de la Noche (NightTimeSpeedScale)</label>
+        <label class="form-label" for="cfg-night-time" data-i18n="settings.night_time_label">Velocidad de la Noche (NightTimeSpeedScale)</label>
         <input type="number" step="0.1" id="cfg-night-time" class="form-input" value="1.0">
-        <small style="color: #a371f7; font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;">
-          🌙 <strong>Mayor valor</strong> = la NOCHE pasa más rápido y dura menos tiempo real (ej: 2.0 = noche dura la mitad).
+        <small style="color: #a371f7; font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.night_time_hint">
+          Mayor valor = la NOCHE pasa más rápido y dura menos tiempo real (ej: 2.0 = noche dura la mitad).
         </small>
       </div>
     </div>
 
-    <h3 style="font-size: 0.95rem; font-weight: 600; color: #d29922; margin-bottom: 14px;">Reglas del Servidor & Calidad de Vida</h3>
+    <h3 style="font-size: 0.95rem; font-weight: 600; color: #d29922; margin-bottom: 14px;" data-i18n="settings.section_rules">Reglas del Servidor & Calidad de Vida</h3>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
       <div class="form-group">
-        <label class="form-label" for="cfg-mode">Modo de Juego</label>
+        <label class="form-label" for="cfg-mode" data-i18n="settings.mode_label">Modo de Juego</label>
         <select id="cfg-mode" class="form-select">
-          <option value="pvp">PvP (Jugador contra Jugador)</option>
-          <option value="pve">PvE (Jugador contra Entorno)</option>
+          <option value="pvp" data-i18n="settings.mode_pvp">PvP (Jugador contra Jugador)</option>
+          <option value="pve" data-i18n="settings.mode_pve">PvE (Jugador contra Entorno)</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-battleeye">Anticheat BattlEye</label>
+        <label class="form-label" for="cfg-battleeye" data-i18n="settings.battleeye_label">Anticheat BattlEye</label>
         <select id="cfg-battleeye" class="form-select">
-          <option value="false">Desactivado (Recomendado para servidores privados)</option>
-          <option value="true">Activado</option>
+          <option value="false" data-i18n="settings.battleeye_off">Desactivado (Recomendado para servidores privados)</option>
+          <option value="true" data-i18n="settings.battleeye_on">Activado</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-update-on-start">Actualización al Iniciar</label>
+        <label class="form-label" for="cfg-update-on-start" data-i18n="settings.update_on_start_label">Actualización al Iniciar</label>
         <select id="cfg-update-on-start" class="form-select">
-          <option value="true">Activado (Verificar y actualizar ARK y Mods)</option>
-          <option value="false">Desactivado (Arranque más rápido sin verificar Steam)</option>
+          <option value="true" data-i18n="settings.update_on_start_on">Activado (Verificar y actualizar ARK y Mods)</option>
+          <option value="false" data-i18n="settings.update_on_start_off">Desactivado (Arranque más rápido sin verificar Steam)</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-show-map-player">Superviviente en el Mapa</label>
+        <label class="form-label" for="cfg-show-map-player" data-i18n="settings.show_map_player_label">Superviviente en el Mapa</label>
         <select id="cfg-show-map-player" class="form-select">
-          <option value="true">Activado (Mostrar marcador del jugador en mapa)</option>
-          <option value="false">Desactivado (Estilo hardcore sin marcador)</option>
+          <option value="true" data-i18n="settings.show_map_player_on">Activado (Mostrar marcador del jugador en mapa)</option>
+          <option value="false" data-i18n="settings.show_map_player_off">Desactivado (Estilo hardcore sin marcador)</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-third-person">Vista en 3ra Persona</label>
+        <label class="form-label" for="cfg-third-person" data-i18n="settings.third_person_label">Vista en 3ra Persona</label>
         <select id="cfg-third-person" class="form-select">
-          <option value="true">Permitida (Permitir alejar cámara en 3ra persona)</option>
-          <option value="false">Bloqueada (Solo 1ra persona)</option>
+          <option value="true" data-i18n="settings.third_person_on">Permitida (Permitir alejar cámara en 3ra persona)</option>
+          <option value="false" data-i18n="settings.third_person_off">Bloqueada (Solo 1ra persona)</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-crosshair">Retícula / Mira en Pantalla</label>
+        <label class="form-label" for="cfg-crosshair" data-i18n="settings.crosshair_label">Retícula / Mira en Pantalla</label>
         <select id="cfg-crosshair" class="form-select">
-          <option value="true">Activada</option>
-          <option value="false">Desactivada</option>
+          <option value="true" data-i18n="settings.crosshair_on">Activada</option>
+          <option value="false" data-i18n="settings.crosshair_off">Desactivada</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="cfg-pvp-gamma">Ajuste de Brillo (Gamma)</label>
+        <label class="form-label" for="cfg-pvp-gamma" data-i18n="settings.pvp_gamma_label">Ajuste de Brillo (Gamma)</label>
         <select id="cfg-pvp-gamma" class="form-select">
-          <option value="true">Permitido (Comando gamma habilitado)</option>
-          <option value="false">Bloqueado</option>
+          <option value="true" data-i18n="settings.pvp_gamma_on">Permitido (Comando gamma habilitado)</option>
+          <option value="false" data-i18n="settings.pvp_gamma_off">Bloqueado</option>
         </select>
       </div>
     </div>
 
-    <h3 style="font-size: 0.95rem; font-weight: 600; color: #a371f7; margin-bottom: 14px;">Mods, Argumentos & Clúster</h3>
+    <h3 style="font-size: 0.95rem; font-weight: 600; color: #a371f7; margin-bottom: 14px;" data-i18n="settings.section_cluster_mods">Mods, Argumentos & Clúster</h3>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
       <div class="form-group">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <label class="form-label" for="cfg-cluster-id" style="margin-bottom: 0;">ID de Clúster</label>
-          <a href="javascript:void(0)" onclick="switchTab('cluster')" style="font-size: 0.76rem; color: #58a6ff; text-decoration: none; font-weight: 600;">Pestaña Clúster &rarr;</a>
+          <label class="form-label" for="cfg-cluster-id" style="margin-bottom: 0;" data-i18n="settings.cluster_id_label">ID de Clúster</label>
+          <a href="javascript:void(0)" onclick="switchTab('cluster')" style="font-size: 0.76rem; color: #58a6ff; text-decoration: none; font-weight: 600;" data-i18n="settings.cluster_tab_link">Pestaña Clúster →</a>
         </div>
-        <input type="text" id="cfg-cluster-id" class="form-input" placeholder="ej: MiClusterArk">
-        <small style="color: var(--text-dim); font-size: 0.73rem; display: block; margin-top: 4px;">Identificador compartido para obeliscos y transferencias entre mapas.</small>
+        <input type="text" id="cfg-cluster-id" class="form-input" placeholder="ej: MiClusterArk" data-i18n-placeholder="settings.cluster_id_placeholder">
+        <small style="color: var(--text-dim); font-size: 0.73rem; display: block; margin-top: 4px;" data-i18n="settings.cluster_id_hint">Identificador compartido para obeliscos y transferencias entre mapas.</small>
       </div>
 
       <div class="form-group">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <label class="form-label" style="margin-bottom: 0;">Gestor de Mods de Steam</label>
-          <a href="javascript:void(0)" onclick="switchTab('mods')" style="font-size: 0.76rem; color: #3fb950; text-decoration: none; font-weight: 600;">Explorar Mods &rarr;</a>
+          <label class="form-label" style="margin-bottom: 0;" data-i18n="settings.mods_manager_label">Gestor de Mods de Steam</label>
+          <a href="javascript:void(0)" onclick="switchTab('mods')" style="font-size: 0.76rem; color: #3fb950; text-decoration: none; font-weight: 600;" data-i18n="settings.mods_explore_link">Explorar Mods →</a>
         </div>
         <div style="background: rgba(56, 139, 253, 0.07); border: 1px solid rgba(56, 139, 253, 0.25); border-radius: 6px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-          <span style="font-size: 0.78rem; color: var(--text-muted);">Administra e instala mods con 1 clic desde la pestaña dedicada.</span>
-          <button type="button" class="btn btn-outline" onclick="switchTab('mods')" style="padding: 3px 8px; font-size: 0.76rem; white-space: nowrap;">Abrir Gestor</button>
+          <span style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="settings.mods_manager_hint">Administra e instala mods con 1 clic desde la pestaña dedicada.</span>
+          <button type="button" class="btn btn-outline" onclick="switchTab('mods')" style="padding: 3px 8px; font-size: 0.76rem; white-space: nowrap;" data-i18n="settings.mods_open_btn">Abrir Gestor</button>
         </div>
         <input type="hidden" id="cfg-mods" value="">
       </div>
     </div>
 
     <div class="form-group" style="margin-bottom: 24px;">
-      <label class="form-label" for="cfg-additional-args">Argumentos Adicionales de ShooterGameServer</label>
+      <label class="form-label" for="cfg-additional-args" data-i18n="settings.additional_args_label">Argumentos Adicionales de ShooterGameServer</label>
       <input type="text" id="cfg-additional-args" class="form-input" placeholder="ej: -automanagedmods -ServerHardcore -ForceAllowCaveFlyers">
+    </div>
+
+    <h3 style="font-size: 0.95rem; font-weight: 600; color: #f85149; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span data-i18n="settings.section_crash_loop">Protección contra Bucle de Caídas (Crash-Loop)</span>
+    </h3>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
+      <div class="form-group">
+        <label class="form-label" for="cfg-crash-max-retries" data-i18n="settings.crash_max_retries_label">Máximo de Reintentos Automáticos</label>
+        <input type="number" id="cfg-crash-max-retries" class="form-input" min="1" max="20" step="1" value="3">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.crash_max_retries_hint">
+          Rango permitido: 1–20. Al superar este límite dentro de la ventana, los reinicios se pausan automáticamente.
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="cfg-crash-window-seconds" data-i18n="settings.crash_window_label">Ventana de Detección (segundos)</label>
+        <input type="number" id="cfg-crash-window-seconds" class="form-input" min="30" max="3600" step="1" value="300">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.crash_window_hint">
+          Rango permitido: 30–3600s. Tiempo en el que se contabilizan caídas consecutivas no intencionales.
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="cfg-crash-restart-delay-seconds" data-i18n="settings.crash_delay_label">Espera antes de Reiniciar (segundos)</label>
+        <input type="number" id="cfg-crash-restart-delay-seconds" class="form-input" min="5" max="600" step="1" value="15">
+        <small style="color: var(--text-dim); font-size: 0.72rem; display: block; margin-top: 4px; line-height: 1.3;" data-i18n="settings.crash_delay_hint">
+          Rango permitido: 5–600s. Pausa previa a cada intento automático de recuperación tras una caída.
+        </small>
+      </div>
     </div>
 
   </form>

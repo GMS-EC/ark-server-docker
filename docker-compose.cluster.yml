@@ -15,7 +15,8 @@ services:
     container_name: ark-cluster-theisland
     restart: unless-stopped
     stop_grace_period: 45s
-    mem_limit: 12g
+    cpus: ${CPU_LIMIT:-4.0}
+    mem_limit: ${MEM_LIMIT:-12g}
     ports:
       - "8080:8080"        # Panel Web Principal
       - "7777:7777/udp"    # Juego
@@ -23,16 +24,22 @@ services:
       - "27015:27015/udp"  # Query Steam
       - "27020:27020/tcp"  # RCON
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Guayaquil
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Guayaquil}
       - SESSION_NAME=ARK Cluster - The Island
       - WORLD=TheIsland
-      - CLUSTER_ID=MiGranCluster
+      - CLUSTER_ID=${CLUSTER_ID:-MiGranCluster}
       - SERVER_PORT=7777
       - QUERY_PORT=27015
       - RCON_PORT=27020
       - MAX_PLAYERS=30
+      - PANEL_USER=${PANEL_USER:-admin}
+      - PANEL_PASSWORD=${PANEL_PASSWORD:-adminpassword}
+      - SECRET_KEY=${SECRET_KEY:-}
+      - CPU_LIMIT=${CPU_LIMIT:-4.0}
+      - MEM_LIMIT=${MEM_LIMIT:-12g}
+      - DISK_QUOTA_GB=${DISK_QUOTA_GB:-50}
     volumes:
       - ./steamcmd/theisland:/home/steam/steamcmd/ark
       - ./ark-backups/theisland:/home/steam/ark-backups
@@ -47,7 +54,8 @@ services:
     container_name: ark-cluster-scorchedearth
     restart: unless-stopped
     stop_grace_period: 45s
-    mem_limit: 12g
+    cpus: ${CPU_LIMIT:-4.0}
+    mem_limit: ${MEM_LIMIT:-12g}
     ports:
       - "8081:8080"        # Panel Web Secundario
       - "7779:7777/udp"    # Juego (Externo 7779)
@@ -55,16 +63,22 @@ services:
       - "27016:27015/udp"  # Query Steam (Externo 27016)
       - "27021:27020/tcp"  # RCON (Externo 27021)
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Guayaquil
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Guayaquil}
       - SESSION_NAME=ARK Cluster - Scorched Earth
       - WORLD=ScorchedEarth_P
-      - CLUSTER_ID=MiGranCluster
+      - CLUSTER_ID=${CLUSTER_ID:-MiGranCluster}
       - SERVER_PORT=7777
       - QUERY_PORT=27015
       - RCON_PORT=27020
       - MAX_PLAYERS=30
+      - PANEL_USER=${PANEL_USER:-admin}
+      - PANEL_PASSWORD=${PANEL_PASSWORD:-adminpassword}
+      - SECRET_KEY=${SECRET_KEY:-}
+      - CPU_LIMIT=${CPU_LIMIT:-4.0}
+      - MEM_LIMIT=${MEM_LIMIT:-12g}
+      - DISK_QUOTA_GB=${DISK_QUOTA_GB:-50}
     volumes:
       - ./steamcmd/scorched:/home/steam/steamcmd/ark
       - ./ark-backups/scorched:/home/steam/ark-backups

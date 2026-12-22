@@ -149,6 +149,8 @@ En la versión 2.0+, la frecuencia y retención de las copias se configuran visu
 * **Intervalo de Respaldo (Horas)**: Configurable directamente (ej. cada `6` horas realiza 4 copias automáticas diarias).
 * **Rotación por Cantidad Máxima**: Define el número de copias recientes a retener (ej. `10` o `20`). El sistema elimina automáticamente las copias más antiguas.
 * **Respaldos Manuales a Demanda**: En la pestaña **Copias de Seguridad**, puedes pulsar *Crear Copia* con un nombre personalizado en cualquier instante antes de realizar cambios mayores en tu mundo.
+* **Comandos Pre/Post RCON con Espera Configurable**: En la política automática puedes definir un `pre_command` (p. ej. aviso en chat), `pre_command_delay_seconds` (`0–3600s`) y `post_command`.
+* **Respaldo de Base de Datos del Panel (SQLite WAL)**: El endpoint autenticado `GET /api/system/db/backup` (permiso `system.backup`) descarga una copia consistente e íntegra de `arkmanager.db` (usuarios, roles, tareas, webhooks, clúster y auditoría).
 
 </details>
 

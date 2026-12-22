@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ARK Docker Server">
+  <defs>
+    
+    <radialGradient id="bgGrad" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#1A2029" />
+      <stop offset="100%" stop-color="#0C0F14" />
+    </radialGradient>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#384352" />
+      <stop offset="50%" stop-color="#1B212A" />
+      <stop offset="100%" stop-color="#2E3745" />
+    </linearGradient>
+
+    
+    <radialGradient id="haloBlue" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3EA8FF" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#3EA8FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="haloRed" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF4C3A" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FF4C3A" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="haloGreen" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#94E036" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#94E036" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="pillarLeftGrad" gradientUnits="userSpaceOnUse" x1="200" y1="70" x2="120" y2="344">
+      <stop offset="0%" stop-color="#58616E" />
+      <stop offset="48%" stop-color="#544C4A" />
+      <stop offset="100%" stop-color="#3D2C28" />
+    </linearGradient>
+    <linearGradient id="pillarRightGrad" gradientUnits="userSpaceOnUse" x1="312" y1="70" x2="392" y2="344">
+      <stop offset="0%" stop-color="#54606D" />
+      <stop offset="48%" stop-color="#45524F" />
+      <stop offset="100%" stop-color="#2B3A2A" />
+    </linearGradient>
+    <linearGradient id="pillarRimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8DCF2" stop-opacity="0.40" />
+      <stop offset="45%" stop-color="#8FA4BC" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03" />
+    </linearGradient>
+
+    
+    <linearGradient id="blueLit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#61CCFF" />
+      <stop offset="100%" stop-color="#1E7CEB" />
+    </linearGradient>
+    <linearGradient id="blueDeep" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1C6CE0" />
+      <stop offset="100%" stop-color="#0E459C" />
+    </linearGradient>
+
+    <linearGradient id="redLit" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#FF7A66" />
+      <stop offset="100%" stop-color="#D92E22" />
+    </linearGradient>
+    <linearGradient id="redDeep" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#CE281E" />
+      <stop offset="100%" stop-color="#8A1710" />
+    </linearGradient>
+
+    <linearGradient id="greenLit" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#B8F752" />
+      <stop offset="100%" stop-color="#58B316" />
+    </linearGradient>
+    <linearGradient id="greenDeep" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4A9E12" />
+      <stop offset="100%" stop-color="#2B6909" />
+    </linearGradient>
+
+    
+    <linearGradient id="whaleGrad" gradientUnits="userSpaceOnUse" x1="193" y1="224" x2="319" y2="312">
+      <stop offset="0%" stop-color="#52C2FF" />
+      <stop offset="48%" stop-color="#1E7CEB" />
+      <stop offset="100%" stop-color="#134FC2" />
+    </linearGradient>
+    <linearGradient id="whaleRimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#CCF2FF" stop-opacity="0.58" />
+      <stop offset="55%" stop-color="#5BB8FF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0D3A8F" stop-opacity="0.22" />
+    </linearGradient>
+
+    
+    <linearGradient id="arkWordGrad" gradientUnits="userSpaceOnUse" x1="0" y1="331" x2="0" y2="368">
+      <stop offset="0%" stop-color="#E5ECF5" />
+      <stop offset="100%" stop-color="#9BA8BA" />
+    </linearGradient>
+
+    
+    <clipPath id="clipPillarL">
+      <path d="M 196 70 H 204 Q 209 70 211.2 74.5 L 241.8 135.5 Q 244 140 241.8 144.5 L 144.2 339.5 Q 142 344 137 344 H 125 Q 120 344 117.8 339.5 L 89.2 282.5 Q 87 278 89.2 273.5 L 188.8 74.5 Q 191 70 196 70 Z" />
+    </clipPath>
+    <clipPath id="clipPillarR">
+      <path d="M 316 70 H 308 Q 303 70 300.8 74.5 L 270.2 135.5 Q 268 140 270.2 144.5 L 367.8 339.5 Q 370 344 375 344 H 387 Q 392 344 394.2 339.5 L 422.8 282.5 Q 425 278 422.8 273.5 L 323.2 74.5 Q 321 70 316 70 Z" />
+    </clipPath>
+
+    <clipPath id="clipBlue">
+      <path d="M 224 66 H 288 Q 293 66 290.8 70.5 L 258.2 135.5 Q 256 140 253.8 135.5 L 221.2 70.5 Q 219 66 224 66 Z" />
+    </clipPath>
+    <clipPath id="clipRed">
+      <path d="M 72.8 282.5 Q 75 278 77.2 282.5 L 105.8 339.5 Q 108 344 103 344 H 47 Q 42 344 44.2 339.5 Z" />
+    </clipPath>
+    <clipPath id="clipGreen">
+      <path d="M 434.8 282.5 Q 437 278 439.2 282.5 L 467.8 339.5 Q 470 344 465 344 H 409 Q 404 344 406.2 339.5 Z" />
+    </clipPath>
+
+    <clipPath id="clipWhale">
+      <path transform="translate(193 224) scale(0.88)" d="M 30 0 H 58 V 17 A 30 30 0 0 0 88 47 H 105 V 38 H 88 A 21 21 0 0 1 67 17 V 0 H 84 A 21 21 0 0 1 105 21 A 21 21 0 0 1 126 0 H 143 V 17 A 21 21 0 0 1 122 38 H 114 V 70 A 30 30 0 0 1 84 100 H 30 A 30 30 0 0 1 0 70 V 30 A 30 30 0 0 1 30 0 Z" />
+    </clipPath>
+
+    
+    <mask id="whaleCutout" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      <path transform="translate(193 224) scale(0.88)" fill="#000000" stroke="#000000" stroke-width="20" stroke-linejoin="round" d="M 30 0 H 58 V 17 A 30 30 0 0 0 88 47 H 105 V 38 H 88 A 21 21 0 0 1 67 17 V 0 H 84 A 21 21 0 0 1 105 21 A 21 21 0 0 1 126 0 H 143 V 17 A 21 21 0 0 1 122 38 H 114 V 70 A 30 30 0 0 1 84 100 H 30 A 30 30 0 0 1 0 70 V 30 A 30 30 0 0 1 30 0 Z" />
+    </mask>
+  </defs>
+
+  
+  <rect x="2" y="2" width="508" height="508" rx="112" fill="url(#bgGrad)" />
+  <rect x="5" y="5" width="502" height="502" rx="109" fill="none" stroke="url(#borderGrad)" stroke-width="4.5" />
+
+  
+  <g transform="translate(0 12)">
+    
+    <ellipse cx="256" cy="96" rx="76" ry="56" fill="url(#haloBlue)" />
+    <ellipse cx="75" cy="316" rx="68" ry="56" fill="url(#haloRed)" />
+    <ellipse cx="437" cy="316" rx="68" ry="56" fill="url(#haloGreen)" />
+
+    
+    <g id="ark-pillars" mask="url(#whaleCutout)">
+      
+      <g clip-path="url(#clipPillarL)">
+        <rect x="82" y="65" width="166" height="284" fill="url(#pillarLeftGrad)" />
+        
+        <polygon points="80,65 237.5,65 98,344 80,344" fill="#FFFFFF" opacity="0.065" />
+        
+        <g fill="none" stroke="#0D1117" stroke-width="6.5" stroke-linecap="round" opacity="0.34">
+          <circle cx="196" cy="148" r="11" />
+          <line x1="191.1" y1="157.8" x2="151" y2="238" />
+        </g>
+        <circle cx="143.5" cy="253" r="3.4" fill="#0D1117" opacity="0.34" />
+        
+        <path fill="none" stroke="url(#pillarRimGrad)" stroke-width="2.6" d="M 196 70 H 204 Q 209 70 211.2 74.5 L 241.8 135.5 Q 244 140 241.8 144.5 L 144.2 339.5 Q 142 344 137 344 H 125 Q 120 344 117.8 339.5 L 89.2 282.5 Q 87 278 89.2 273.5 L 188.8 74.5 Q 191 70 196 70 Z" />
+      </g>
+
+      
+      <g clip-path="url(#clipPillarR)">
+        <rect x="264" y="65" width="166" height="284" fill="url(#pillarRightGrad)" />
+        
+        <polygon points="260,65 274.5,65 414,344 260,344" fill="#070A0F" opacity="0.18" />
+        
+        <g fill="none" stroke="#0D1117" stroke-width="6.5" stroke-linecap="round" opacity="0.34">
+          <circle cx="316" cy="148" r="11" />
+          <line x1="320.9" y1="157.8" x2="361" y2="238" />
+        </g>
+        <circle cx="368.5" cy="253" r="3.4" fill="#0D1117" opacity="0.34" />
+        
+        <path fill="none" stroke="url(#pillarRimGrad)" stroke-width="2.6" d="M 316 70 H 308 Q 303 70 300.8 74.5 L 270.2 135.5 Q 268 140 270.2 144.5 L 367.8 339.5 Q 370 344 375 344 H 387 Q 392 344 394.2 339.5 L 422.8 282.5 Q 425 278 422.8 273.5 L 323.2 74.5 Q 321 70 316 70 Z" />
+      </g>
+    </g>
+
+    
+    <g id="crystals">
+      
+      <g clip-path="url(#clipBlue)">
+        <polygon points="219,66 256,66 256,140" fill="url(#blueLit)" />
+        <polygon points="256,66 293,66 256,140" fill="url(#blueDeep)" />
+        <polygon points="219,66 293,66 256,88" fill="#C4F3FF" opacity="0.34" />
+        <path fill="none" stroke="#DCF7FF" stroke-width="2.4" opacity="0.48" d="M 224 66 H 288 Q 293 66 290.8 70.5 L 258.2 135.5 Q 256 140 253.8 135.5 L 221.2 70.5 Q 219 66 224 66 Z" />
+      </g>
+
+      
+      <g clip-path="url(#clipRed)">
+        <polygon points="75,278 42,344 75,344" fill="url(#redLit)" />
+        <polygon points="75,278 108,344 75,344" fill="url(#redDeep)" />
+        <polygon points="42,344 108,344 75,326" fill="#FFD1C7" opacity="0.22" />
+        <path fill="none" stroke="#FFD6CC" stroke-width="2.4" opacity="0.42" d="M 72.8 282.5 Q 75 278 77.2 282.5 L 105.8 339.5 Q 108 344 103 344 H 47 Q 42 344 44.2 339.5 Z" />
+      </g>
+
+      
+      <g clip-path="url(#clipGreen)">
+        <polygon points="437,278 404,344 437,344" fill="url(#greenLit)" />
+        <polygon points="437,278 470,344 437,344" fill="url(#greenDeep)" />
+        <polygon points="404,344 470,344 437,326" fill="#ECFFC4" opacity="0.24" />
+        <path fill="none" stroke="#F0FFD1" stroke-width="2.4" opacity="0.42" d="M 434.8 282.5 Q 437 278 439.2 282.5 L 467.8 339.5 Q 470 344 465 344 H 409 Q 404 344 406.2 339.5 Z" />
+      </g>
+    </g>
+
+    
+    <g id="docker-mark" clip-path="url(#clipWhale)">
+      <rect x="192" y="223" width="128" height="90" fill="url(#whaleGrad)" />
+      <path transform="translate(193 224) scale(0.88)" fill="none" stroke="url(#whaleRimGrad)" stroke-width="2.6" d="M 30 0 H 58 V 17 A 30 30 0 0 0 88 47 H 105 V 38 H 88 A 21 21 0 0 1 67 17 V 0 H 84 A 21 21 0 0 1 105 21 A 21 21 0 0 1 126 0 H 143 V 17 A 21 21 0 0 1 122 38 H 114 V 70 A 30 30 0 0 1 84 100 H 30 A 30 30 0 0 1 0 70 V 30 A 30 30 0 0 1 30 0 Z" />
+    </g>
+
+    
+    <g id="wordmark">
+      <g fill="none" stroke="url(#arkWordGrad)" stroke-width="6.4" stroke-linecap="butt" stroke-linejoin="round">
+        
+        <path d="M 184 367 L 200 335 L 216 367" />
+        
+        <path d="M 244 367 V 333 H 256.5 A 8.5 8.5 0 0 1 256.5 350 H 244 M 255 350 L 268 367" />
+        
+        <path d="M 297 367 V 333 M 322 333 L 298.5 351.5 M 306.5 345.5 L 323 367" />
+      </g>
+      <text x="256" y="418" text-anchor="middle" fill="#8290A3" font-family="&#39;Segoe UI&#39;, &#39;Inter&#39;, &#39;Helvetica Neue&#39;, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="4.8">DOCKER SERVER</text>
+    </g>
+  </g>
+</svg>

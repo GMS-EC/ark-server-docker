@@ -1,17 +1,19 @@
-from collections import deque
 import os
 import re
 import json
-import time
-import shutil
 import asyncio
-import psutil
 import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
 from app.config import settings
+from app.core.instance_context import DEFAULT_INSTANCE_ID
+from app.core.instance_registry import (
+    instance_registry,
+    strip_secrets,
+    validate_alt_save_dir,
+)
 from app.core.rcon_client import ArkRconClient
 from app.core.process_manager import process_manager
 
@@ -36,90 +38,214 @@ OFFICIAL_MAPS = [
 class ClusterManager:
     """
     Gestor centralizado del Clúster y de múltiples instancias de ARK.
-    Permite administrar The Island, Scorched Earth, Aberration, etc.,
-    desde la misma interfaz, vinculando el directorio de clúster compartido (/clusters)
-    para permitir el viaje libre de supervivientes, dinosaurios e inventarios.
+    Delega el runtime por instancia (estado, subprocesos, buffers de consola,
+    cliente RCON, rutas `/clusters` + `AltSaveDir` y puertos) en `instance_registry`
+    y `process_manager`, conservando la persistencia SQLite no-cascada con cifrado `enc1$`.
     """
+
     def __init__(self):
         self._config_file = settings.ark_data_dir / "ark_cluster_instances.json"
         self._instances: Dict[str, Dict[str, Any]] = {}
-        self._processes: Dict[str, asyncio.subprocess.Process] = {}
-        self._rcon_clients: Dict[str, ArkRconClient] = {}
-        self._log_buffers: Dict[str, Any] = {}
         self.connected_websockets: Dict[str, set] = {}
+        self._loaded_db_path: Optional[Path] = None
+        self._load_instances()
+
+    def _get_db_if_ready(self) -> Optional[Any]:
+        try:
+            from app.core.database import db
+        except Exception:
+            return None
+        if db._initialized or db.db_path.exists():
+            return db
+        return None
+
+    def _default_main_instance(self) -> Dict[str, Any]:
+        return {
+            "id": DEFAULT_INSTANCE_ID,
+            "name": "The Island" if settings.world.lower() == "theisland" else settings.world,
+            "map": settings.world,
+            "session_name": settings.session_name,
+            "server_port": settings.server_port,
+            "query_port": settings.query_port,
+            "rcon_port": settings.rcon_port,
+            "rcon_password": settings.admin_ark_password,
+            "server_password": settings.server_password,
+            "max_players": settings.max_players,
+            "alt_save_dir": settings.world,
+            "public_address": "",
+            "is_primary": True,
+            "enabled": True,
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+
+    def _sync_instance_to_registry(self, inst_id: str, inst: Dict[str, Any]) -> None:
+        """Sincroniza una instancia con `instance_registry` y enlaza el set de WebSockets."""
+        rt = instance_registry.register(inst_id, inst)
+        self.connected_websockets[inst_id] = rt.connected_websockets
+
+    def _db_row_to_instance(self, row: Dict[str, Any], db_obj: Any) -> Dict[str, Any]:
+        iid = str(row["id"])
+        cfg = dict(row.get("config") or {}) if isinstance(row.get("config"), dict) else {}
+        rcon_raw = str(cfg.get("rcon_password") or "")
+        server_raw = str(cfg.get("server_password") or "")
+
+        rcon_plain = db_obj.decrypt_value(rcon_raw) if rcon_raw else (settings.admin_ark_password if iid == DEFAULT_INSTANCE_ID else "")
+        server_plain = db_obj.decrypt_value(server_raw) if server_raw else (settings.server_password if iid == DEFAULT_INSTANCE_ID else "")
+
+        map_name = str(row.get("map_name") or cfg.get("map") or settings.world)
+        inst = dict(cfg)
+        inst.update(
+            {
+                "id": iid,
+                "name": str(row.get("name") or iid),
+                "map": map_name,
+                "session_name": str(cfg.get("session_name") or settings.session_name),
+                "server_port": int(row.get("server_port") or settings.server_port),
+                "query_port": int(row.get("query_port") or settings.query_port),
+                "rcon_port": int(row.get("rcon_port") or settings.rcon_port),
+                "rcon_password": rcon_plain,
+                "server_password": server_plain,
+                "max_players": int(row.get("max_players") or settings.max_players),
+                "alt_save_dir": str(row.get("alt_save_dir") or map_name),
+                "public_address": str(cfg.get("public_address") or "").strip(),
+                "is_primary": bool(cfg.get("is_primary", iid == DEFAULT_INSTANCE_ID)),
+                "enabled": bool(row.get("enabled", True)),
+                "created_at": str(row.get("created_at") or ""),
+            }
+        )
+        return inst
+
+    def _upsert_instance_to_db(self, instance_id: str, inst: Dict[str, Any], db_obj: Optional[Any] = None) -> None:
+        """Persiste un nodo vía upsert_instance (NUNCA borrar+reinsertar para evitar ON DELETE CASCADE) cifrando secretos con enc1$."""
+        if db_obj is None:
+            from app.core.database import db as db_obj
+
+        iid = str(instance_id or inst.get("id") or DEFAULT_INSTANCE_ID).strip()
+        map_name = str(inst.get("map") or inst.get("map_name") or settings.world)
+        alt_save = validate_alt_save_dir(inst.get("alt_save_dir"), fallback=map_name)
+
+        reserved_cols = {
+            "id",
+            "name",
+            "map",
+            "map_name",
+            "alt_save_dir",
+            "server_port",
+            "query_port",
+            "rcon_port",
+            "max_players",
+            "enabled",
+            "config",
+            "config_json",
+            "updated_at",
+            "status",
+            "cluster_id",
+            "paths",
+        }
+        extra_cfg: Dict[str, Any] = {
+            k: v for k, v in inst.items() if k not in reserved_cols
+        }
+
+        for secret_key in ("rcon_password", "server_password"):
+            val = extra_cfg.get(secret_key)
+            if isinstance(val, str) and val.strip():
+                extra_cfg[secret_key] = db_obj.encrypt_value(val)
+            else:
+                extra_cfg[secret_key] = ""
+
+        db_obj.upsert_instance(
+            instance_id=iid,
+            name=str(inst.get("name") or iid),
+            map_name=map_name,
+            alt_save_dir=alt_save,
+            server_port=int(inst.get("server_port") or settings.server_port),
+            query_port=int(inst.get("query_port") or settings.query_port),
+            rcon_port=int(inst.get("rcon_port") or settings.rcon_port),
+            max_players=int(inst.get("max_players") or settings.max_players),
+            enabled=bool(inst.get("enabled", True)),
+            config=extra_cfg,
+        )
+        self._loaded_db_path = db_obj.db_path
+
+    def _sync_from_db_if_needed(self) -> None:
+        db_obj = self._get_db_if_ready()
+        if db_obj is not None and self._loaded_db_path != db_obj.db_path:
+            self._load_instances()
+
+    def reload(self) -> None:
+        """Recarga el registro de instancias desde SQLite (o fallback JSON si SQLite no está listo)."""
         self._load_instances()
 
     def _load_instances(self):
-        """Carga el registro de instancias o crea la instancia principal por defecto."""
-        if self._config_file.exists():
+        """Carga el registro de instancias desde SQLite (o JSON legado solo lectura) y sincroniza `instance_registry`."""
+        db_obj = self._get_db_if_ready()
+        loaded_from_db = False
+
+        if db_obj is not None:
             try:
-                with open(self._config_file, "r", encoding="utf-8") as f:
-                    self._instances = json.load(f)
+                rows = db_obj.list_instances()
+                self._instances = {
+                    str(r["id"]): self._db_row_to_instance(r, db_obj)
+                    for r in rows
+                }
+                self._loaded_db_path = db_obj.db_path
+                loaded_from_db = True
             except Exception as e:
-                logger.error(f"Error cargando ark_cluster_instances.json: {e}")
+                logger.error(f"Error cargando instancias desde SQLite: {e}")
                 self._instances = {}
 
-        # Asegurar instancia principal "main"
-        # Normalizar nombre de la instancia principal si tiene formato previo
-        if "main" in self._instances:
-            curr_name = self._instances["main"].get("name", "")
-            if curr_name.startswith("Servidor"):
-                map_val = self._instances["main"].get("map", settings.world)
-                map_title = "The Island" if map_val.lower() == "theisland" else map_val
-                self._instances["main"]["name"] = f"Principal ({map_title})"
-                self._save_instances()
-
-        if "main" not in self._instances:
-            self._instances["main"] = {
-                "id": "main",
-                "name": f"Principal ({'The Island' if settings.world.lower() == 'theisland' else settings.world})",
-                "map": settings.world,
-                "session_name": settings.session_name,
-                "server_port": settings.server_port,
-                "query_port": settings.query_port,
-                "rcon_port": settings.rcon_port,
-                "rcon_password": settings.admin_ark_password,
-                "server_password": settings.server_password,
-                "max_players": settings.max_players,
-                "alt_save_dir": settings.world,
-                "is_primary": True,
-                "enabled": True,
-                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            }
-            self._save_instances()
-
-        # Configurar clientes RCON y buffers
-        for inst_id, inst in self._instances.items():
-            if inst_id == "main":
-                self._rcon_clients["main"] = process_manager.rcon
+        if not loaded_from_db:
+            if self._config_file.exists():
+                try:
+                    with open(self._config_file, "r", encoding="utf-8") as f:
+                        raw = json.load(f)
+                    self._instances = raw if isinstance(raw, dict) else {}
+                except Exception as e:
+                    logger.error(f"Error cargando ark_cluster_instances.json: {e}")
+                    self._instances = {}
             else:
-                self._rcon_clients[inst_id] = ArkRconClient(
-                    host=settings.rcon_host,
-                    port=int(inst.get("rcon_port", 27020)),
-                    password=inst.get("rcon_password", settings.admin_ark_password)
-                )
-            if inst_id not in self._log_buffers:
-                self._log_buffers[inst_id] = []
+                self._instances = {}
+
+        if DEFAULT_INSTANCE_ID in self._instances:
+            curr_name = self._instances[DEFAULT_INSTANCE_ID].get("name", "")
+            if curr_name.startswith("Servidor") or curr_name.startswith("Principal ("):
+                map_val = self._instances[DEFAULT_INSTANCE_ID].get("map", settings.world)
+                map_title = "The Island" if map_val.lower() == "theisland" else map_val
+                self._instances[DEFAULT_INSTANCE_ID]["name"] = map_title
+                if loaded_from_db:
+                    self._upsert_instance_to_db(DEFAULT_INSTANCE_ID, self._instances[DEFAULT_INSTANCE_ID], db_obj=db_obj)
+
+        # Sincronizar todos los nodos con instance_registry (puede iniciar vacío si el usuario aún no ha creado mapas)
+        for inst_id, inst in list(self._instances.items()):
+            try:
+                self._sync_instance_to_registry(inst_id, inst)
+            except ValueError as e:
+                logger.warning(f"Instancia '{inst_id}' omitida del registro por configuración inválida: {e}")
 
     def _save_instances(self):
+        """Persiste todas las instancias actuales en SQLite vía upsert (sin tocar archivos JSON legados)."""
         try:
-            with open(self._config_file, "w", encoding="utf-8") as f:
-                json.dump(self._instances, f, indent=2)
+            from app.core.database import db
+            for inst_id, inst in list(self._instances.items()):
+                if isinstance(inst, dict):
+                    self._upsert_instance_to_db(inst_id, inst, db_obj=db)
+                    self._sync_instance_to_registry(inst_id, inst)
         except Exception as e:
-            logger.error(f"Error guardando ark_cluster_instances.json: {e}")
+            logger.error(f"Error guardando instancias en SQLite: {e}")
 
-    def get_official_maps(self) -> List[Dict[str, str]]:
+    def get_official_maps(self) -> List[Dict[str, Any]]:
         return OFFICIAL_MAPS
 
     def suggest_next_ports(self) -> Dict[str, int]:
         """Calcula los siguientes puertos libres para una nueva instancia."""
+        self._sync_from_db_if_needed()
         used_server = {inst.get("server_port", 7777) for inst in self._instances.values()}
         used_query = {inst.get("query_port", 27015) for inst in self._instances.values()}
         used_rcon = {inst.get("rcon_port", 27020) for inst in self._instances.values()}
 
         next_server = 7777
         while next_server in used_server:
-            next_server += 2  # ARK usa puertos pares para Game + RawUDP (ej: 7777 y 7778)
+            next_server += 2
 
         next_query = 27015
         while next_query in used_query:
@@ -135,150 +261,97 @@ class ClusterManager:
             "rcon_port": next_rcon
         }
 
+    def get_instance_paths(self, instance_id: str) -> Dict[str, Path]:
+        self._sync_from_db_if_needed()
+        return instance_registry.resolve_paths(instance_id)
+
+    def get_instance_ports(self, instance_id: str) -> Dict[str, int]:
+        self._sync_from_db_if_needed()
+        return instance_registry.resolve_ports(instance_id)
+
+    def _public_instance_view(self, inst_id: str, inst: Dict[str, Any]) -> Dict[str, Any]:
+        """Devuelve representación pública segura (sin contraseñas) enriquecida con estado y rutas."""
+        item = strip_secrets(inst)
+        item["status"] = self.get_instance_status(inst_id)
+        item["cluster_id"] = settings.cluster_id
+        try:
+            paths = instance_registry.resolve_paths(inst_id)
+            item["paths"] = {k: str(v) for k, v in paths.items()}
+        except Exception:
+            pass
+        return item
+
     def list_instances(self) -> List[Dict[str, Any]]:
-        """Devuelve la lista de instancias con su estado en vivo."""
-        res = []
-        for inst_id, inst in self._instances.items():
-            item = dict(inst)
-            item["status"] = self.get_instance_status(inst_id)
-            item["cluster_id"] = settings.cluster_id
-            res.append(item)
-        return res
+        """Devuelve la lista de instancias con su estado en vivo (sin secretos)."""
+        self._sync_from_db_if_needed()
+        return [
+            self._public_instance_view(inst_id, inst)
+            for inst_id, inst in self._instances.items()
+        ]
 
     def get_instance(self, instance_id: str) -> Optional[Dict[str, Any]]:
+        self._sync_from_db_if_needed()
         inst = self._instances.get(instance_id)
         if not inst:
             return None
-        res = dict(inst)
-        res["status"] = self.get_instance_status(instance_id)
-        res["cluster_id"] = settings.cluster_id
-        return res
+        return self._public_instance_view(instance_id, inst)
 
     def get_instance_status(self, instance_id: str) -> str:
-        if instance_id == "main":
-            return process_manager.get_status()
-        proc = self._processes.get(instance_id)
-        if proc and proc.returncode is None:
-            return "RUNNING"
-        inst = self._instances.get(instance_id)
-        if inst:
-            inst_port = inst.get("server_port")
-            if inst_port:
-                try:
-                    import psutil
-                    port_str = f"Port={inst_port}"
-                    for p in psutil.process_iter(['name', 'cmdline']):
-                        cmdline = ' '.join(p.info.get('cmdline') or [])
-                        name = p.info.get('name') or ''
-                        if ('ShooterGameServer' in name or 'ShooterGameServer' in cmdline) and port_str in cmdline:
-                            return "RUNNING"
-                except Exception:
-                    pass
-        return "OFFLINE"
+        self._sync_from_db_if_needed()
+        if instance_id != DEFAULT_INSTANCE_ID and not instance_registry.has(instance_id):
+            return "OFFLINE"
+        return process_manager.get_status(instance_id=instance_id)
 
     def get_instance_pid(self, instance_id: str) -> Optional[int]:
-        if instance_id == "main":
-            return process_manager.get_server_pid()
-        proc = self._processes.get(instance_id)
-        if proc and proc.returncode is None:
-            return proc.pid
-        inst = self._instances.get(instance_id)
-        if inst:
-            inst_port = inst.get("server_port")
-            if inst_port:
-                try:
-                    import psutil
-                    port_str = f"Port={inst_port}"
-                    for p in psutil.process_iter(['pid', 'name', 'cmdline']):
-                        cmdline = ' '.join(p.info.get('cmdline') or [])
-                        name = p.info.get('name') or ''
-                        if ('ShooterGameServer' in name or 'ShooterGameServer' in cmdline) and port_str in cmdline:
-                            return p.info['pid']
-                except Exception:
-                    pass
-        return None
+        self._sync_from_db_if_needed()
+        if instance_id != DEFAULT_INSTANCE_ID and not instance_registry.has(instance_id):
+            return None
+        return process_manager.get_server_pid(instance_id=instance_id)
 
     def get_rcon_client(self, instance_id: str) -> ArkRconClient:
-        if instance_id == "main" or instance_id not in self._rcon_clients:
-            return process_manager.rcon
-        return self._rcon_clients[instance_id]
+        self._sync_from_db_if_needed()
+        return instance_registry.get(instance_id, fallback_to_main=True).rcon
 
     def get_log_buffer(self, instance_id: str) -> List[str]:
-        if instance_id == "main":
-            return list(process_manager.log_buffer)
-        buf = self._log_buffers.get(instance_id)
-        if buf is None:
-            buf = deque(maxlen=500)
-            self._log_buffers[instance_id] = buf
-        return list(buf)
+        self._sync_from_db_if_needed()
+        return process_manager.get_log_buffer(instance_id=instance_id)
 
     async def broadcast_log(self, instance_id: str, message: str):
-        if instance_id not in self._log_buffers or not isinstance(self._log_buffers[instance_id], deque):
-            self._log_buffers[instance_id] = deque(maxlen=500)
-        self._log_buffers[instance_id].append(message)
-        ws_set = self.connected_websockets.get(instance_id, set())
-        dead = []
-        for ws in list(ws_set):
-            try:
-                await ws.send_text(message)
-            except Exception:
-                dead.append(ws)
-        for ws in dead:
-            ws_set.discard(ws)
+        self._sync_from_db_if_needed()
+        await process_manager.broadcast_log(message, instance_id=instance_id)
 
     async def send_command(self, instance_id: str, command: str) -> str:
-        if instance_id == "main":
-            return await process_manager.send_command(command)
-        rcon = self.get_rcon_client(instance_id)
-        await self.broadcast_log(instance_id, f"> {command}")
-        resp = await rcon.send_command(command)
-        if resp:
-            await self.broadcast_log(instance_id, resp)
-        return resp
-
-    async def _stream_instance_logs(self, instance_id: str, proc):
-        while True:
-            line = await proc.stdout.readline()
-            if not line:
-                break
-            text = line.decode('utf-8', errors='replace').rstrip()
-            await self.broadcast_log(instance_id, text)
+        self._sync_from_db_if_needed()
+        return await process_manager.send_command(command, instance_id=instance_id)
 
     def _write_arkmanager_instance_cfg(self, instance_id: str) -> None:
         """Genera el archivo de configuración de instancia para arkmanager (/etc/arkmanager/instances/<id>.cfg)."""
-        if instance_id == "main":
+        if instance_id == DEFAULT_INSTANCE_ID:
             return
 
         inst = self._instances.get(instance_id)
         if not inst:
             return
 
-        map_name = inst.get("map", "ScorchedEarth_P")
-        server_port = inst.get("server_port", 7779)
-        query_port = inst.get("query_port", 27016)
-        rcon_port = inst.get("rcon_port", 27021)
-        rcon_pass = inst.get("rcon_password", settings.admin_ark_password)
-        server_pass = inst.get("server_password", "")
-        alt_save = inst.get("alt_save_dir", map_name)
-        session_name = inst.get("session_name", f"{settings.session_name} - {inst.get('name')}")
-        max_players = inst.get("max_players", settings.max_players)
+        rt = instance_registry.get(instance_id, fallback_to_main=False)
+        paths = rt.get_paths()
         cluster_id = settings.cluster_id
-        cluster_dir = str(settings.cluster_dir)
+        cluster_dir = str(paths["cluster_dir"])
 
         cfg_content = (
-            f"# Configuración de Instancia Clúster: {inst.get('name', instance_id)}\n"
-            f"serverMap=\"{map_name}\"\n"
-            f"ark_SessionName=\"{session_name}\"\n"
-            f"ark_ServerPassword=\"{server_pass}\"\n"
-            f"ark_ServerAdminPassword=\"{rcon_pass}\"\n"
-            f"rconpassword=\"{rcon_pass}\"\n"
+            f"# Configuración de Instancia Clúster: {rt.name}\n"
+            f"serverMap=\"{rt.map_name}\"\n"
+            f"ark_SessionName=\"{rt.session_name}\"\n"
+            f"ark_ServerPassword=\"{rt.get_server_password()}\"\n"
+            f"ark_ServerAdminPassword=\"{rt.get_rcon_password()}\"\n"
+            f"rconpassword=\"{rt.get_rcon_password()}\"\n"
             f"ark_RCONEnabled=\"True\"\n"
-            f"ark_RCONPort=\"{rcon_port}\"\n"
-            f"rconport=\"{rcon_port}\"\n"
-            f"ark_Port=\"{server_port}\"\n"
-            f"ark_QueryPort=\"{query_port}\"\n"
-            f"ark_MaxPlayers=\"{max_players}\"\n"
-            f"ark_AltSaveDirectoryName=\"{alt_save}\"\n"
+            f"ark_RCONPort=\"{rt.rcon_port}\"\n"
+            f"rconport=\"{rt.rcon_port}\"\n"
+            f"ark_Port=\"{rt.server_port}\"\n"
+            f"ark_QueryPort=\"{rt.query_port}\"\n"
+            f"ark_MaxPlayers=\"{rt.max_players}\"\n"
+            f"ark_AltSaveDirectoryName=\"{rt.alt_save_dir}\"\n"
             f"arkopt_clusterid=\"{cluster_id}\"\n"
             f"arkopt_ClusterDirOverride=\"{cluster_dir}\"\n"
             f"arkNoPortDecrement=\"true\"\n"
@@ -296,10 +369,10 @@ class ClusterManager:
 
     def create_instance(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Crea un nuevo servidor / mapa dentro del clúster."""
+        self._sync_from_db_if_needed()
         raw_name = data.get("name", "").strip() or "Nuevo Mapa"
         map_id = data.get("map", "ScorchedEarth_P").strip()
 
-        # Generar ID único amigable
         slug = re.sub(r'[^a-zA-Z0-9]', '', raw_name.lower()) or "map"
         inst_id = slug
         count = 1
@@ -307,14 +380,12 @@ class ClusterManager:
             count += 1
             inst_id = f"{slug}_{count}"
 
-        # Asignar o validar puertos
         ports = self.suggest_next_ports()
         server_port = int(data.get("server_port") or ports["server_port"])
         query_port = int(data.get("query_port") or ports["query_port"])
         rcon_port = int(data.get("rcon_port") or ports["rcon_port"])
 
-        # Validar colisión de puertos
-        for existing_id, existing in self._instances.items():
+        for existing in self._instances.values():
             if existing.get("server_port") == server_port:
                 return {"success": False, "error": f"El puerto de juego {server_port} ya está en uso por {existing.get('name')}"}
             if existing.get("query_port") == query_port:
@@ -322,7 +393,11 @@ class ClusterManager:
             if existing.get("rcon_port") == rcon_port:
                 return {"success": False, "error": f"El puerto RCON {rcon_port} ya está en uso por {existing.get('name')}"}
 
-        alt_save_dir = data.get("alt_save_dir", "").strip() or map_id
+        raw_alt_save = data.get("alt_save_dir", "")
+        try:
+            alt_save_dir = validate_alt_save_dir(raw_alt_save, fallback=map_id)
+        except ValueError as exc:
+            return {"success": False, "error": str(exc)}
 
         instance_info = {
             "id": inst_id,
@@ -336,32 +411,37 @@ class ClusterManager:
             "server_password": data.get("server_password", settings.server_password),
             "max_players": int(data.get("max_players") or settings.max_players),
             "alt_save_dir": alt_save_dir,
+            "public_address": str(data.get("public_address") or "").strip(),
             "is_primary": False,
             "enabled": True,
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
         self._instances[inst_id] = instance_info
-        self._save_instances()
+        self._sync_instance_to_registry(inst_id, instance_info)
+        self._upsert_instance_to_db(inst_id, instance_info)
 
-        # Inicializar cliente RCON
-        self._rcon_clients[inst_id] = ArkRconClient(
-            host=settings.rcon_host,
-            port=rcon_port,
-            password=instance_info["rcon_password"]
+        instance_registry.get(inst_id).append_log(
+            f"[ARK Server Manager] Instancia {raw_name} agregada al clúster."
         )
-        self._log_buffers[inst_id] = [f"[ARK Server Manager] Instancia {raw_name} agregada al clúster."]
 
         self._write_arkmanager_instance_cfg(inst_id)
         logger.info(f"Instancia de clúster creada: {inst_id} ({map_id})")
-        return {"success": True, "instance": instance_info}
+        return {"success": True, "instance": self._public_instance_view(inst_id, instance_info)}
 
     def update_instance(self, instance_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
-        """Actualiza parámetros de una instancia existente."""
+        """Actualiza parámetros de una instancia existente (siempre vía upsert, sin borrar la fila)."""
+        self._sync_from_db_if_needed()
         if instance_id not in self._instances:
             return {"success": False, "error": "Instancia no encontrada"}
 
         inst = self._instances[instance_id]
+        if "alt_save_dir" in data and data["alt_save_dir"] is not None:
+            try:
+                inst["alt_save_dir"] = validate_alt_save_dir(data["alt_save_dir"], fallback=inst.get("map"))
+            except ValueError as exc:
+                return {"success": False, "error": str(exc)}
+
         if "name" in data:
             inst["name"] = data["name"].strip()
         if "session_name" in data:
@@ -374,8 +454,9 @@ class ClusterManager:
             inst["max_players"] = int(data["max_players"])
         if "enabled" in data:
             inst["enabled"] = bool(data["enabled"])
+        if "public_address" in data and data["public_address"] is not None:
+            inst["public_address"] = str(data["public_address"]).strip()
 
-        # No permitir cambiar puertos si la instancia está corriendo
         if self.get_instance_status(instance_id) == "RUNNING":
             if any(k in data for k in ("server_port", "query_port", "rcon_port")):
                 return {"success": False, "error": "Detén la instancia antes de cambiar sus puertos"}
@@ -387,14 +468,14 @@ class ClusterManager:
             if "rcon_port" in data:
                 inst["rcon_port"] = int(data["rcon_port"])
 
-        self._save_instances()
+        self._sync_instance_to_registry(instance_id, inst)
+        self._upsert_instance_to_db(instance_id, inst)
         self._write_arkmanager_instance_cfg(instance_id)
-        return {"success": True, "instance": inst}
+        return {"success": True, "instance": self._public_instance_view(instance_id, inst)}
 
     def delete_instance(self, instance_id: str) -> Dict[str, Any]:
-        """Elimina una instancia secundaria del clúster."""
-        if instance_id == "main":
-            return {"success": False, "error": "No se puede eliminar la instancia principal"}
+        """Elimina una instancia del clúster (incluida la primaria si el usuario desea partir desde cero)."""
+        self._sync_from_db_if_needed()
         if instance_id not in self._instances:
             return {"success": False, "error": "Instancia no encontrada"}
 
@@ -402,10 +483,17 @@ class ClusterManager:
             return {"success": False, "error": "Detén la instancia antes de eliminarla"}
 
         del self._instances[instance_id]
-        self._processes.pop(instance_id, None)
-        self._rcon_clients.pop(instance_id, None)
-        self._log_buffers.pop(instance_id, None)
-        self._save_instances()
+        self.connected_websockets.pop(instance_id, None)
+        try:
+            instance_registry.unregister(instance_id)
+        except ValueError:
+            pass
+
+        try:
+            from app.core.database import db
+            db.delete_instance(instance_id)
+        except Exception as e:
+            logger.error(f"Error eliminando instancia {instance_id} en SQLite: {e}")
 
         cfg_path = Path(f"/etc/arkmanager/instances/{instance_id}.cfg")
         if cfg_path.exists():
@@ -417,127 +505,44 @@ class ClusterManager:
         return {"success": True}
 
     async def start_instance(self, instance_id: str) -> bool:
-        """Inicia una instancia específica del clúster."""
-        if instance_id == "main":
-            return await process_manager.start_server()
+        """Inicia una instancia específica del clúster delegando en `instance_registry` y `process_manager`."""
+        self._sync_from_db_if_needed()
+        if instance_id == DEFAULT_INSTANCE_ID:
+            return await process_manager.start_server(instance_id=DEFAULT_INSTANCE_ID)
 
         inst = self._instances.get(instance_id)
         if not inst:
             return False
 
-        if self.get_instance_status(instance_id) == "RUNNING":
-            return True
-
-        map_name = inst.get("map", "ScorchedEarth_P")
-        server_port = inst.get("server_port", 7779)
-        query_port = inst.get("query_port", 27016)
-        rcon_port = inst.get("rcon_port", 27021)
-        rcon_pass = inst.get("rcon_password", settings.admin_ark_password)
-        alt_save = inst.get("alt_save_dir", map_name)
-        session_name = inst.get("session_name", f"ARK Server - {inst.get('name')}")
-        cluster_id = settings.cluster_id
-        cluster_dir = str(settings.cluster_dir)
-
-        # Asegurar archivo de configuración de instancia para arkmanager
+        self._sync_instance_to_registry(instance_id, inst)
         self._write_arkmanager_instance_cfg(instance_id)
 
-        # Asegurar que el directorio de clúster para obeliscos exista
-        cluster_target = settings.cluster_dir / settings.cluster_id
+        paths = instance_registry.resolve_paths(instance_id)
         try:
-            cluster_target.mkdir(parents=True, exist_ok=True)
+            paths["cluster_target_dir"].mkdir(parents=True, exist_ok=True)
         except Exception:
             pass
 
-        ark_server_bin = settings.ark_data_dir / "ShooterGame" / "Binaries" / "Linux" / "ShooterGameServer"
-        server_pass = inst.get("server_password", "")
-
-        cmd = []
-        if shutil.which("arkmanager"):
-            cmd = ["arkmanager", "run", f"@{instance_id}"]
-        elif ark_server_bin.exists():
-            server_args = (
-                f"{map_name}?listen?SessionName={session_name}?Port={server_port}"
-                f"?QueryPort={query_port}?RCONPort={rcon_port}?RCONEnabled=True"
-                f"?ServerAdminPassword={rcon_pass}?MaxPlayers={inst.get('max_players', settings.max_players)}"
-                f"?AltSaveDirectoryName={alt_save}"
-            )
-            if server_pass:
-                server_args += f"?ServerPassword={server_pass}"
-            cmd = [
-                str(ark_server_bin),
-                server_args,
-                f"-clusterid={cluster_id}",
-                f"-ClusterDirOverride={cluster_dir}",
-                "-server",
-                "-log",
-                "-USEALLAVAILABLECORES",
-                "-nostallstartup"
-            ]
-        else:
-            sim_code = (
-                f"import time; print('[ARK Server Manager] Nodo Clúster {inst.get('name')} ({map_name}) iniciado en puerto {server_port}'); "
-                f"[time.sleep(2) for _ in range(300)]"
-            )
-            cmd = [settings.base_dir / ".venv" / "Scripts" / "python.exe" if (settings.base_dir / ".venv" / "Scripts" / "python.exe").exists() else "python", "-c", sim_code]
-
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-                env=os.environ.copy()
-            )
-            self._processes[instance_id] = proc
-            asyncio.create_task(self._stream_instance_logs(instance_id, proc))
-            await self.broadcast_log(instance_id, f"[ARK Server Manager] Nodo {inst.get('name')} iniciado (PID: {proc.pid})...")
-            return True
-        except Exception as e:
-            logger.error(f"Error arrancando instancia {instance_id}: {e}")
-            return False
+        return await process_manager.start_server(instance_id=instance_id)
 
     async def stop_instance(self, instance_id: str) -> bool:
         """Detiene una instancia específica del clúster con guardado de mundo previo."""
-        if instance_id == "main":
-            return await process_manager.stop_server()
-
-        rcon = self.get_rcon_client(instance_id)
-        try:
-            await rcon.save_world()
-        except Exception:
-            pass
-
-        if shutil.which("arkmanager"):
-            try:
-                stop_proc = await asyncio.create_subprocess_exec("arkmanager", "stop", "--saveworld", f"@{instance_id}")
-                await asyncio.wait_for(stop_proc.wait(), timeout=15)
-            except Exception:
-                pass
-
-        proc = self._processes.get(instance_id)
-        if proc and proc.returncode is None:
-            try:
-                proc.terminate()
-                await asyncio.wait_for(proc.wait(), timeout=15)
-            except asyncio.TimeoutError:
-                proc.kill()
-            self._processes.pop(instance_id, None)
-
-        try:
-            await rcon.disconnect()
-        except Exception:
-            pass
-
-        return True
+        self._sync_from_db_if_needed()
+        if instance_id != DEFAULT_INSTANCE_ID and instance_id not in self._instances:
+            return False
+        return await process_manager.stop_server(instance_id=instance_id)
 
     async def restart_instance(self, instance_id: str) -> bool:
-        await self.stop_instance(instance_id)
-        await asyncio.sleep(2)
-        return await self.start_instance(instance_id)
+        self._sync_from_db_if_needed()
+        if instance_id != DEFAULT_INSTANCE_ID and instance_id not in self._instances:
+            return False
+        return await process_manager.restart_server(instance_id=instance_id)
 
     async def start_all(self) -> Dict[str, Any]:
         """Arranca todos los nodos del clúster de forma escalonada."""
+        self._sync_from_db_if_needed()
         results = {}
-        for inst_id, inst in self._instances.items():
+        for inst_id, inst in list(self._instances.items()):
             if inst.get("enabled", True):
                 ok = await self.start_instance(inst_id)
                 results[inst_id] = ok
@@ -546,8 +551,9 @@ class ClusterManager:
 
     async def stop_all(self) -> Dict[str, Any]:
         """Detiene todos los nodos del clúster de forma segura."""
+        self._sync_from_db_if_needed()
         results = {}
-        for inst_id in self._instances:
+        for inst_id in list(self._instances.keys()):
             ok = await self.stop_instance(inst_id)
             results[inst_id] = ok
         return {"success": True, "results": results}
@@ -616,16 +622,18 @@ class ClusterManager:
 
     def sync_rates_to_all(self, rates: Dict[str, Any]) -> Dict[str, Any]:
         """Sincroniza multiplicadores a todos los archivos .ini de las instancias del clúster."""
+        self._sync_from_db_if_needed()
         from app.core.ark_settings_manager import ark_settings_manager
         ok_main = ark_settings_manager.save_settings({"multipliers": rates})
 
-        saved_root = settings.ark_data_dir / "ShooterGame" / "Saved"
         count = 1 if ok_main else 0
-        for inst_id, inst in self._instances.items():
-            if inst_id == "main":
+        for inst_id in list(self._instances.keys()):
+            if inst_id == DEFAULT_INSTANCE_ID:
                 continue
-            alt_save = inst.get("alt_save_dir", inst.get("map"))
-            alt_config_dir = saved_root / alt_save / "Config" / "LinuxServer"
+            try:
+                alt_config_dir = instance_registry.resolve_paths(inst_id)["config_dir"]
+            except Exception:
+                continue
             alt_config_dir.mkdir(parents=True, exist_ok=True)
             if alt_config_dir.exists():
                 gus = alt_config_dir / "GameUserSettings.ini"

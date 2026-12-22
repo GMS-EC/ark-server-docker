@@ -1,12 +1,12 @@
-<!-- TAB: ASISTENTE INICIAL & SETUP (Dockraft Style) -->
+<!-- TAB: ASISTENTE INICIAL & SETUP -->
 <div class="card" style="margin-bottom: 24px;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 14px;">
     <div>
       <h2 style="font-size: 1.3rem; font-weight: 700; color: #f0f6fc; display: flex; align-items: center; gap: 8px;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span>Asistente de Configuración Inicial & Descarga de ARK</span>
+        <span data-i18n="installer.title">Asistente de Configuración Inicial & Descarga de ARK</span>
       </h2>
-      <p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.88rem;">
+      <p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.88rem;" data-i18n="installer.subtitle">
         Personaliza los parámetros fundamentales antes de descargar los archivos con SteamCMD (20-35 GB).
       </p>
     </div>
@@ -16,7 +16,7 @@
     
     <!-- Paso 1: Selección de Mapa -->
     <div style="margin-bottom: 24px;">
-      <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 10px;">
+      <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 10px;" data-i18n="installer.step1">
         1. Selecciona el Mapa del Servidor (World)
       </label>
       <input type="hidden" id="wizard-map" value="TheIsland">
@@ -98,36 +98,36 @@
 
     <!-- Paso 2: Parámetros del Servidor -->
     <div style="margin-bottom: 24px;">
-      <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 10px;">
+      <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 10px;" data-i18n="installer.step2">
         2. Configuración de Identidad y Acceso
       </label>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
         <div class="form-group">
-          <label class="form-label" for="wizard-session-name">Nombre de Sesión (SessionName)</label>
+          <label class="form-label" for="wizard-session-name" data-i18n="installer.session_name_label">Nombre de Sesión (SessionName)</label>
           <input type="text" id="wizard-session-name" class="form-input" value="ARK Server" required>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-server-pass">Contraseña de Acceso (Opcional)</label>
-          <input type="text" id="wizard-server-pass" class="form-input" placeholder="Vacío si es público">
+          <label class="form-label" for="wizard-server-pass" data-i18n="settings.server_pass">Contraseña de Acceso (Opcional)</label>
+          <input type="text" id="wizard-server-pass" class="form-input" placeholder="Vacío si es público" data-i18n-placeholder="installer.server_pass_placeholder">
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-admin-pass">Contraseña Admin / RCON</label>
+          <label class="form-label" for="wizard-admin-pass" data-i18n="installer.admin_pass_label">Contraseña Admin / RCON</label>
           <input type="text" id="wizard-admin-pass" class="form-input" value="adminpass" required>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-max-players">Jugadores Máximos</label>
+          <label class="form-label" for="wizard-max-players" data-i18n="installer.max_players_label">Jugadores Máximos</label>
           <input type="number" id="wizard-max-players" class="form-input" min="1" max="100" value="20" required>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-mode">Modo de Servidor</label>
+          <label class="form-label" for="wizard-mode" data-i18n="installer.mode_label">Modo de Servidor</label>
           <select id="wizard-mode" class="form-select">
-            <option value="pvp">PvP (Jugador contra Jugador)</option>
-            <option value="pve">PvE (Jugador contra Entorno)</option>
+            <option value="pvp" data-i18n="settings.mode_pvp">PvP (Jugador contra Jugador)</option>
+            <option value="pve" data-i18n="settings.mode_pve">PvE (Jugador contra Entorno)</option>
           </select>
         </div>
       </div>
@@ -135,33 +135,33 @@
 
     <!-- Paso 3: Multiplicadores Iniciales -->
     <div style="margin-bottom: 24px;">
-      <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 10px;">
+      <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 10px;" data-i18n="installer.step3">
         3. Multiplicadores Iniciales de Jugabilidad
       </label>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
         <div class="form-group">
-          <label class="form-label" for="wizard-xp">Multiplicador XP</label>
+          <label class="form-label" for="wizard-xp" data-i18n="settings.xp_multiplier">Multiplicador XP</label>
           <input type="number" step="0.5" id="wizard-xp" class="form-input" value="2.0">
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-taming">Velocidad de Tameo</label>
+          <label class="form-label" for="wizard-taming" data-i18n="settings.taming_speed">Velocidad de Tameo</label>
           <input type="number" step="0.5" id="wizard-taming" class="form-input" value="3.0">
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-harvest">Cantidad de Cosecha</label>
+          <label class="form-label" for="wizard-harvest" data-i18n="settings.harvest_label">Cantidad de Cosecha</label>
           <input type="number" step="0.5" id="wizard-harvest" class="form-input" value="2.0">
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-hatch">Incubación de Huevos</label>
+          <label class="form-label" for="wizard-hatch" data-i18n="settings.hatch_label">Incubación de Huevos</label>
           <input type="number" step="0.5" id="wizard-hatch" class="form-input" value="3.0">
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="wizard-mature">Maduración de Crías</label>
+          <label class="form-label" for="wizard-mature" data-i18n="settings.mature_label">Maduración de Crías</label>
           <input type="number" step="0.5" id="wizard-mature" class="form-input" value="3.0">
         </div>
       </div>
@@ -170,13 +170,13 @@
     <!-- Paso 4: Mods de Steam Workshop & Catálogo Recomendado -->
     <div style="margin-bottom: 24px;">
       <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 6px;">
-        <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 0;">
+        <label class="form-label" style="font-size: 0.9rem; font-weight: 600; color: #e6edf3; margin-bottom: 0;" data-i18n="installer.step4">
           4. Mods de Steam Workshop (Opcional)
         </label>
-        <span style="font-size: 0.78rem; color: #58a6ff;">Selecciona mods populares con 1-clic o añade IDs manuales</span>
+        <span style="font-size: 0.78rem; color: #58a6ff;" data-i18n="installer.step4_hint">Selecciona mods populares con 1-clic o añade IDs manuales</span>
       </div>
-      <input type="text" id="wizard-mods" class="form-input" placeholder="IDs separados por comas, ej: 731604991,893735676" style="margin-bottom: 8px;">
-      <span style="font-size: 0.75rem; color: var(--text-dim); display: block; margin-bottom: 12px;">
+      <input type="text" id="wizard-mods" class="form-input" placeholder="IDs separados por comas, ej: 731604991,893735676" data-i18n-placeholder="installer.mods_placeholder" style="margin-bottom: 8px;">
+      <span style="font-size: 0.75rem; color: var(--text-dim); display: block; margin-bottom: 12px;" data-i18n="installer.mods_desc">
         Los mods especificados se descargarán e instalarán automáticamente durante el despliegue del servidor.
       </span>
 
@@ -184,7 +184,7 @@
       <div style="background: rgba(13, 17, 23, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
         <div style="font-size: 0.82rem; font-weight: 600; color: #8b949e; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span>Catálogo de Mods Populares para Añadir al Servidor</span>
+          <span data-i18n="installer.catalog_title">Catálogo de Mods Populares para Añadir al Servidor</span>
         </div>
         
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
@@ -244,38 +244,8 @@
     <div style="padding-top: 16px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
       <button type="submit" class="btn btn-primary" style="padding: 10px 24px; font-size: 0.92rem;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span>Guardar Configuración y Comenzar Descarga</span>
+        <span data-i18n="installer.btn_submit">Guardar Configuración y Comenzar Descarga</span>
       </button>
     </div>
   </form>
 </div>
-
-<script>
-function toggleWizardMod(modId, cardElem) {
-  const input = document.getElementById("wizard-mods");
-  if (!input) return;
-  let ids = input.value.split(",").map(s => s.trim()).filter(Boolean);
-  const tag = cardElem.querySelector(".mod-status-tag");
-  
-  if (ids.includes(modId)) {
-    ids = ids.filter(id => id !== modId);
-    cardElem.style.borderColor = "var(--border-color)";
-    cardElem.style.background = "var(--bg-subtle)";
-    if (tag) {
-      tag.textContent = "+ Añadir";
-      tag.style.background = "rgba(56, 139, 253, 0.1)";
-      tag.style.color = "#58a6ff";
-    }
-  } else {
-    ids.push(modId);
-    cardElem.style.borderColor = "#3fb950";
-    cardElem.style.background = "rgba(63, 185, 80, 0.08)";
-    if (tag) {
-      tag.textContent = "✓ Añadido";
-      tag.style.background = "#238636";
-      tag.style.color = "#ffffff";
-    }
-  }
-  input.value = ids.join(",");
-}
-</script>

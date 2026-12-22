@@ -13,13 +13,15 @@
 
 ### 🛠️ Guía de Administración del Servidor
 
-> 💡 **Administración Centralizada en Versión 2.0+**:
-> A partir de la versión 2.0, todas las tareas diarias se gestionan desde el nuevo panel web interactivo **ARK Server Manager** (`http://TU_IP:8080`):
-> * 🖥️ **Consola en Vivo & Quick RCON**: Envía broadcasts al juego, ejecuta `SaveWorld`, `DestroyWildDinos` y comandos cheats con un solo clic.
-> * 👥 **Jugadores & Tribus**: Visualiza supervivientes online, expulsa (kick) o banea infractores en tiempo real.
-> * 🔔 **Integración con Discord**: Configura Webhooks directamente desde la UI con pruebas en vivo.
-> * 📂 **Explorador & Editor de Archivos**: Edita `GameUserSettings.ini` y `Game.ini` directamente desde el navegador con resaltado de sintaxis.
-> * ⏰ **Automatizaciones**: Configura horarios de encendido/apagado, reinicios automáticos y respaldos sin tocar terminales ni variables de Docker.
+> 💡 **Administración Centralizada en Versión 2.3.0**:
+> Todas las tareas diarias se gestionan desde el panel web interactivo **ARK Server Manager** (`http://TU_IP:8080`):
+> * 🖥️ **Consola en Vivo, Autocompletado RCON & Diagnóstico**: Envía broadcasts, usa `Tab`/`Shift+Tab` para autocompletar comandos RCON, revisa el diagnóstico automático de `ShooterGame.log` ante crashes (OOM, mod roto, puerto ocupado, corrupción) y controla la protección crash-loop con alertas persistentes.
+> * 👥 **Usuarios, Roles y Permisos (RBAC)**: Control de acceso multi-usuario por mapa (`*` o nodos concretos), 5 roles de sistema, roles personalizados y revocación inmediata de sesiones.
+> * 🛡️ **Watchdog Anti-OOM**: Detecta presión sostenida de RAM real (cgroups v1/v2 `working-set`), ejecuta `SaveWorld`, avisa por Discord y realiza un reinicio preventivo.
+> * 🔔 **Integración con Discord**: Configura Webhooks con prueba en vivo sin guardar desde la UI.
+> * 📂 **Explorador & Editor de Archivos**: Subida fragmentada de 4 MB, trabajos asíncronos (`unzip`/`compress`), descarga `.zip` de carpetas y editor `.ini` integrado.
+> * ⏰ **Automatizaciones**: Horarios de encendido/apagado, reinicios automáticos, respaldos y comandos **pre/post RCON con espera configurable (`0–3600s`)**.
+> * 🗄️ **Respaldo de Base de Datos SQLite**: Descarga consistente de `arkmanager.db` en `GET /api/system/db/backup` *(requiere permiso `system.backup`)*.
 
 Esta guía cubre las operaciones diarias de mantenimiento, gestión de respaldos, restauración en un clic, alertas a Discord y reinicios automáticos.
 

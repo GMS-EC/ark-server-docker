@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   
-  <link rel="icon" type="image/png" href="/static/img/logo.png">
-  <link rel="apple-touch-icon" href="/static/img/logo.png">
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo-ark.svg">
+  <link rel="apple-touch-icon" href="/static/img/logo-ark.svg">
   <link rel="manifest" href="/static/manifest.json">
   <meta name="theme-color" content="#161b22">
   <meta name="mobile-web-app-capable" content="yes">
@@ -23,8 +23,8 @@
   <!-- Chart.js para monitoreo en tiempo real -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 
-  <!-- Dockraft-Identical Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=2.0.2">
+  <!-- Estilos -->
+  <link rel="stylesheet" href="/static/css/style.css?v={{ get_app_version() }}">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -38,7 +38,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/static/sw.js').then(reg => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('/static/sw.js?v={{ get_app_version() }}').then(reg => reg.update()).catch(() => {});
       });
     }
   </script>

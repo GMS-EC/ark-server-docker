@@ -6,80 +6,290 @@
 {% block content %}
 <div class="login-page-wrapper">
   <div class="dockraft-login-card" id="login-card">
+    <button type="button"
+            id="btn-lang-toggle"
+            class="btn btn-outline login-lang-toggle"
+            onclick="window.I18n && window.I18n.toggleLang()"
+            data-i18n-title="lang.toggle_title"
+            data-i18n-aria-label="lang.toggle_title"
+            title="Cambiar idioma / Change language"
+            aria-label="Cambiar idioma / Change language">
+      <span id="lang-current-label" data-i18n="lang.code">ES</span>
+    </button>
     <div class="login-brand-header">
-      <img src="/static/img/logo.png" alt="ARK Server Manager Logo" class="dockraft-login-logo-img">
+      <img src="/static/img/logo-ark.svg" alt="ARK Server Manager Logo" class="dockraft-login-logo-img">
       <h1 class="dockraft-brand-title">ARK Server Manager</h1>
-      <p class="dockraft-brand-subtitle">Panel de Control para ARK: Survival Evolved</p>
+      <p class="dockraft-brand-subtitle" data-i18n="login.subtitle">Panel de Control para ARK: Survival Evolved</p>
     </div>
 
     <!-- Error Alert Badge -->
-    {% if error %}
-    <div class="login-error-alert" id="login-error-msg" style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f85149" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <span>{{ error }}</span>
+    <div class="login-error-alert" id="login-error-msg" style="display: {{ 'flex' if error else 'none' }};" role="alert">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="login-error-text">{{ error or '' }}</span>
     </div>
-    {% endif %}
 
+    {% if mfa_required %}
+    <!-- Paso 2FA (TOTP / Código de recuperación) -->
+    <form id="login-2fa-form" autocomplete="off">
+      <input type="hidden" id="login-mfa-token" value="{{ mfa_token }}">
+      <div class="login-mfa-header">
+        <span class="login-mfa-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span data-i18n="login.mfa_step_badge">Verificación 2FA</span>
+        </span>
+        <span class="login-mfa-user" title="{{ mfa_username }}">{{ mfa_username }}</span>
+      </div>
+      <div class="login-mfa-desc">
+        <span data-i18n="login.mfa_desc_prefix">Verificación en dos pasos para</span> <strong>{{ mfa_username }}</strong><span data-i18n="login.mfa_desc_suffix">. Ingresa el código de 6 dígitos de tu app autenticadora o un código de recuperación.</span>
+      </div>
+      <div class="form-group login-form-group login-form-group--last">
+        <label class="form-label login-form-label" for="login-totp-code" data-i18n="login.mfa_code_label">Código 2FA</label>
+        <input
+          type="text"
+          class="form-input login-field login-totp-input"
+          id="login-totp-code"
+          placeholder="000000 o XXXX-XXXX"
+          data-i18n-placeholder="login.mfa_code_placeholder"
+          autocomplete="one-time-code"
+          inputmode="text"
+          required
+          autofocus
+        >
+      </div>
+      <button type="submit" class="btn-login-solid" id="btn-login-2fa-submit">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="btn-login-2fa-text" data-i18n="login.mfa_submit">Verificar e Iniciar Sesión</span>
+      </button>
+      <div class="login-back-wrap">
+        <a href="/login" class="login-back-link" data-i18n="login.back_to_login">← Volver al inicio de sesión</a>
+      </div>
+    </form>
+    {% else %}
+    <!-- Formulario estándar usuario + contraseña -->
     <form id="login-form" method="POST" action="/login">
-      <!-- Username Field -->
-      <div class="form-group" style="text-align: left; margin-bottom: 14px;">
-        <label class="form-label" for="username" style="font-size: 0.84rem; color: #cbd5e1;">Usuario</label>
+      <div class="form-group login-form-group">
+        <label class="form-label login-form-label" for="username" data-i18n="login.username_label">Usuario</label>
         <div class="login-input-wrapper">
-          <span class="login-input-icon">
+          <span class="login-input-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </span>
-          <input 
-            type="text" 
-            class="form-input login-field" 
-            id="username" 
+          <input
+            type="text"
+            class="form-input login-field"
+            id="username"
             name="username"
-            placeholder="admin" 
-            autocomplete="username" 
+            placeholder="admin"
+            autocomplete="username webauthn"
             required
             autofocus
           >
         </div>
       </div>
 
-      <!-- Password Field -->
-      <div class="form-group" style="text-align: left; margin-bottom: 18px;">
-        <label class="form-label" for="password" style="font-size: 0.84rem; color: #cbd5e1;">Contraseña</label>
+      <div class="form-group login-form-group login-form-group--last">
+        <label class="form-label login-form-label" for="password" data-i18n="login.password_label">Contraseña</label>
         <div class="login-input-wrapper">
-          <span class="login-input-icon">
+          <span class="login-input-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </span>
-          <input 
-            type="password" 
-            class="form-input login-field" 
-            id="password" 
+          <input
+            type="password"
+            class="form-input login-field"
+            id="password"
             name="password"
-            placeholder="******" 
+            placeholder="******"
             autocomplete="current-password"
             required
           >
-          <button 
-            type="button" 
-            class="password-toggle-btn" 
-            onclick="const p=document.getElementById('password'); p.type = p.type === 'password' ? 'text' : 'password';" 
+          <button
+            type="button"
+            class="password-toggle-btn"
+            id="btn-toggle-login-pwd"
             title="Mostrar/Ocultar contraseña"
+            data-i18n-title="login.toggle_pwd_title"
+            aria-label="Mostrar/Ocultar contraseña"
+            data-i18n-aria-label="login.toggle_pwd_title"
+            aria-pressed="false"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
       </div>
 
-      <!-- Submit Button -->
       <button type="submit" class="btn-login-solid" id="btn-login-submit">
-        <span id="btn-login-icon">
+        <span id="btn-login-icon" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
         </span>
-        <span id="btn-login-text">Iniciar Sesión</span>
+        <span id="btn-login-text" data-i18n="login.submit">Iniciar Sesión</span>
       </button>
+
+      <div class="login-passkey-section" id="login-passkey-section">
+        <div class="login-divider">
+          <span data-i18n="login.or_divider">o</span>
+        </div>
+        <button type="button" class="btn-login-passkey" id="btn-login-passkey">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          <span id="btn-login-passkey-text" data-i18n="login.passkey_submit">Iniciar con Passkey</span>
+        </button>
+      </div>
     </form>
+    {% endif %}
 
     <div class="login-footer-text">
-      Acceso exclusivo para la administración de ARK Server Manager.<br>
+      <span data-i18n="login.footer_note">Acceso exclusivo para la administración de ARK Server Manager.</span>
     </div>
   </div>
 </div>
+
+<script src="/static/js/i18n.js?v={{ get_app_version() }}"></script>
+<script src="/static/js/i18n-ext/i18n-core.js?v={{ get_app_version() }}"></script>
+<script>
+(function () {
+  function tr(key, vars, fallback) {
+    if (window.I18n && typeof window.I18n.t === "function") {
+      return window.I18n.t(key, vars, fallback);
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+
+  function applyLoginTitle() {
+    if (typeof document !== "undefined") {
+      document.title = tr("login.page_title", null, "Iniciar Sesión — ARK Server Manager");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.I18n && typeof window.I18n.init === "function") {
+      window.I18n.init();
+    }
+    applyLoginTitle();
+  });
+  window.addEventListener("ark:language_changed", applyLoginTitle);
+
+  function showLoginError(msg) {
+    var box = document.getElementById("login-error-msg");
+    var txt = document.getElementById("login-error-text");
+    if (txt) txt.textContent = msg || tr("login.err_auth", null, "Error de autenticación.");
+    if (box) box.style.display = "flex";
+  }
+
+  function b64uToUint8(b64u) {
+    var clean = String(b64u || "").replace(/-/g, "+").replace(/_/g, "/");
+    var pad = "=".repeat((4 - (clean.length % 4)) % 4);
+    var raw = atob(clean + pad);
+    var arr = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+
+  function uint8ToB64u(buf) {
+    var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  var toggleBtn = document.getElementById("btn-toggle-login-pwd");
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", function () {
+      var p = document.getElementById("password");
+      if (!p) return;
+      var show = p.type === "password";
+      p.type = show ? "text" : "password";
+      toggleBtn.setAttribute("aria-pressed", show ? "true" : "false");
+    });
+  }
+
+  var form2fa = document.getElementById("login-2fa-form");
+  if (form2fa) {
+    form2fa.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      var mfaToken = document.getElementById("login-mfa-token")?.value || "";
+      var code = (document.getElementById("login-totp-code")?.value || "").trim();
+      var submitBtn = document.getElementById("btn-login-2fa-submit");
+      var submitTxt = document.getElementById("btn-login-2fa-text");
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitTxt) submitTxt.textContent = tr("login.mfa_verifying", null, "Verificando...");
+      try {
+        var res = await fetch("/api/auth/login/2fa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mfa_token: mfaToken, code: code })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          showLoginError(data.detail || tr("login.err_2fa_invalid", null, "Código 2FA inválido."));
+          return;
+        }
+        window.location.href = "/";
+      } catch (e) {
+        showLoginError(tr("login.err_2fa_network", null, "No se pudo verificar el código 2FA."));
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitTxt) submitTxt.textContent = tr("login.mfa_submit", null, "Verificar e Iniciar Sesión");
+      }
+    });
+  }
+
+  var passkeySection = document.getElementById("login-passkey-section");
+  var passkeyBtn = document.getElementById("btn-login-passkey");
+  var passkeyTxt = document.getElementById("btn-login-passkey-text");
+  if (passkeyBtn && window.PublicKeyCredential && navigator.credentials) {
+    if (passkeySection) passkeySection.style.display = "block";
+    passkeyBtn.addEventListener("click", async function () {
+      var username = (document.getElementById("username")?.value || "").trim();
+      passkeyBtn.disabled = true;
+      if (passkeyTxt) passkeyTxt.textContent = tr("login.passkey_waiting", null, "Esperando Passkey...");
+      try {
+        var optRes = await fetch("/api/auth/passkeys/login/options", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: username || null })
+        });
+        var optData = await optRes.json().catch(function () { return {}; });
+        if (!optRes.ok || !optData.options) {
+          showLoginError(optData.detail || tr("login.err_passkey_unavailable", null, "Passkeys no disponibles."));
+          return;
+        }
+        var opts = optData.options;
+        opts.challenge = b64uToUint8(opts.challenge);
+        if (Array.isArray(opts.allowCredentials)) {
+          opts.allowCredentials = opts.allowCredentials.map(function (c) {
+            return Object.assign({}, c, { id: b64uToUint8(c.id) });
+          });
+        }
+        var cred = await navigator.credentials.get({ publicKey: opts });
+        if (!cred) return;
+        var payload = {
+          id: cred.id,
+          rawId: uint8ToB64u(cred.rawId),
+          type: cred.type,
+          response: {
+            authenticatorData: uint8ToB64u(cred.response.authenticatorData),
+            clientDataJSON: uint8ToB64u(cred.response.clientDataJSON),
+            signature: uint8ToB64u(cred.response.signature),
+            userHandle: cred.response.userHandle ? uint8ToB64u(cred.response.userHandle) : null
+          }
+        };
+        var verRes = await fetch("/api/auth/passkeys/login/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ challenge_id: optData.challenge_id, credential: payload })
+        });
+        var verData = await verRes.json().catch(function () { return {}; });
+        if (!verRes.ok) {
+          showLoginError(verData.detail || tr("login.err_passkey_unrecognized", null, "Passkey no reconocido."));
+          return;
+        }
+        window.location.href = "/";
+      } catch (err) {
+        showLoginError((err && err.message) ? err.message : tr("login.err_passkey_cancelled", null, "Autenticación con Passkey cancelada."));
+      } finally {
+        passkeyBtn.disabled = false;
+        if (passkeyTxt) passkeyTxt.textContent = tr("login.passkey_submit", null, "Iniciar con Passkey");
+      }
+    });
+  }
+})();
+</script>
 {% endblock %}

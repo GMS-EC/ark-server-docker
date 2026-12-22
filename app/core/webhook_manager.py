@@ -2,27 +2,133 @@ import os
 import httpx
 import logging
 from datetime import datetime, timezone
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, Tuple
 
 from app.config import settings
 
 logger = logging.getLogger("arkserver.webhooks")
 
+_WEBHOOK_SECRET_PARTS: Tuple[str, ...] = ("secret", "token", "password", "api_key", "webhook_url")
+
+
+def _is_webhook_secret_key(key: str) -> bool:
+    low = str(key or "").strip().lower()
+    return any(part in low for part in _WEBHOOK_SECRET_PARTS)
+
+
 class WebhookManager:
-    """
-    Envía notificaciones enriquecidas con embeds a Discord para todos los eventos de ARK,
-    con soporte bilingüe (español e inglés) y filtro granular de eventos estilo Dockraft.
-    """
-    def __init__(self):
+    """Envía embeds a Discord (ES/EN) con filtro de eventos y persistencia SQLite cifrada."""
+    def __init__(self, instance_id: str = "main"):
+        self.instance_id: str = str(instance_id or "main")
         self.client = httpx.AsyncClient(timeout=6.0)
 
-    def _get_lang(self) -> str:
-        return (settings.runtime_config.get("discord_language") or os.getenv("DISCORD_LANGUAGE", "es")).lower()
+    def _get_db_if_ready(self) -> Optional[Any]:
+        try:
+            from app.core.database import db
+        except Exception:
+            return None
+        if db._initialized or db.db_path.exists():
+            return db
+        return None
 
-    def is_event_enabled(self, event_type: str) -> bool:
+    def _ensure_instance_exists(self, db_obj: Any, instance_id: str) -> None:
+        """Garantiza la FK webhooks.instance_id -> instances(id) antes de escribir."""
+        iid = str(instance_id or "main")
+        if db_obj.get_instance(iid) is None:
+            db_obj.upsert_instance(
+                instance_id=iid,
+                name="Principal" if iid == "main" else iid,
+                map_name=settings.world,
+                alt_save_dir=settings.world,
+                server_port=settings.server_port,
+                query_port=settings.query_port,
+                rcon_port=settings.rcon_port,
+                max_players=settings.max_players,
+            )
+
+    def get_config(self, instance_id: Optional[str] = None) -> Dict[str, Any]:
+        """Lee la configuración de webhook desde SQLite (descifrando URL/secretos enc1$), con fallback seguro."""
+        iid = str(instance_id or self.instance_id)
+        db_obj = self._get_db_if_ready()
+        if db_obj is not None:
+            try:
+                stored = db_obj.get_webhook(iid)
+                if isinstance(stored, dict):
+                    from app.core.database import ENC_PREFIX
+
+                    result = dict(stored)
+                    for key, val in list(result.items()):
+                        if isinstance(val, str) and val.startswith(ENC_PREFIX):
+                            result[key] = db_obj.decrypt_value(val)
+                    result.setdefault("instance_id", iid)
+                    result.setdefault("url", "")
+                    result.setdefault("enabled", bool(result.get("url")))
+                    result.setdefault("language", "es")
+                    if not isinstance(result.get("events"), dict):
+                        result["events"] = {}
+                    return result
+            except Exception as exc:
+                logger.debug(f"Error leyendo webhook desde SQLite: {exc}")
+
+        # Fallback seguro a runtime_config / variables de entorno
+        fallback_url = (
+            settings.runtime_config.get("discord_webhook_url", "")
+            or os.getenv("DISCORD_WEBHOOK_URL", "")
+        )
+        fallback_lang = (
+            settings.runtime_config.get("discord_language")
+            or os.getenv("DISCORD_LANGUAGE", "es")
+        ).lower()
+        fallback_events = settings.runtime_config.get("discord_events")
+        return {
+            "instance_id": iid,
+            "url": str(fallback_url or ""),
+            "enabled": bool(fallback_url),
+            "language": fallback_lang,
+            "events": dict(fallback_events) if isinstance(fallback_events, dict) else {},
+        }
+
+    def save_config(self, config: Dict[str, Any], instance_id: Optional[str] = None) -> Dict[str, Any]:
+        """Persiste la configuración de webhook en SQLite cifrando URL y secretos con enc1$."""
+        iid = str(instance_id or self.instance_id)
+        from app.core.database import db
+
+        self._ensure_instance_exists(db, iid)
+
+        payload: Dict[str, Any] = {}
+        raw_url = str(config.get("url") or config.get("discord_webhook_url") or "").strip()
+        payload["url"] = raw_url
+        payload["enabled"] = bool(config.get("enabled", bool(raw_url)))
+        payload["language"] = str(config.get("language") or config.get("discord_language") or "es").strip().lower()
+        events = config.get("events") if "events" in config else config.get("discord_events")
+        payload["events"] = dict(events) if isinstance(events, dict) else {}
+
+        for key, val in config.items():
+            if key in ("url", "discord_webhook_url", "enabled", "language", "discord_language", "events", "discord_events", "instance_id"):
+                continue
+            if _is_webhook_secret_key(key) and isinstance(val, str) and val.strip():
+                payload[key] = db.encrypt_value(val)
+            else:
+                payload[key] = val
+
+        db.save_webhook(iid, payload)
+        return self.get_config(iid)
+
+    def delete_config(self, instance_id: Optional[str] = None) -> bool:
+        """Elimina la configuración de webhook de una instancia en SQLite."""
+        iid = str(instance_id or self.instance_id)
+        from app.core.database import db
+        return db.delete_webhook(iid)
+
+    def _get_lang(self, instance_id: Optional[str] = None) -> str:
+        cfg = self.get_config(instance_id)
+        return str(cfg.get("language") or os.getenv("DISCORD_LANGUAGE", "es")).lower()
+
+    def is_event_enabled(self, event_type: str, instance_id: Optional[str] = None) -> bool:
         """Comprueba si el usuario tiene habilitado este tipo de notificación en el panel."""
-        events = settings.runtime_config.get("discord_events")
-        if events is None:
+        cfg = self.get_config(instance_id)
+        events = cfg.get("events")
+        if not isinstance(events, dict) or not events:
             # Valores por defecto
             return True
 
@@ -45,16 +151,22 @@ class WebhookManager:
             return True
         return bool(events.get(event_key, True))
 
-    async def send_discord_embed(self, event_type: str, custom_description: Optional[str] = None) -> bool:
-        webhook_url = settings.runtime_config.get("discord_webhook_url", "") or os.getenv("DISCORD_WEBHOOK_URL", "")
-        if not webhook_url:
+    async def send_discord_embed(
+        self,
+        event_type: str,
+        custom_description: Optional[str] = None,
+        instance_id: Optional[str] = None,
+    ) -> bool:
+        cfg = self.get_config(instance_id)
+        webhook_url = str(cfg.get("url") or "").strip() or os.getenv("DISCORD_WEBHOOK_URL", "")
+        if not webhook_url or not cfg.get("enabled", True):
             return False
 
-        if not self.is_event_enabled(event_type):
+        if not self.is_event_enabled(event_type, instance_id=instance_id):
             logger.debug(f"Notificación de Discord para evento {event_type} deshabilitada por configuración del usuario.")
             return True
 
-        lang = self._get_lang()
+        lang = self._get_lang(instance_id=instance_id)
         color = 3447003
         title = "ℹ️ Notificación de ARK"
         status_text = "🟢 Online"

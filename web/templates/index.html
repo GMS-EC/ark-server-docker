@@ -3,76 +3,168 @@
 {% block title %}ARK Server Manager — Panel de Control para ARK: Survival Evolved{% endblock %}
 
 {% block content %}
-  <!-- Top Navigation Header (Dockraft Layout) -->
-  {% include "components/header.html" %}
+  <!-- Workbench Shell (Dual View: hub | server — default "hub") -->
+  <div class="app-shell" id="app-shell" data-view-mode="hub" data-active-instance="">
+    <!-- Dual Navigation Header / Sidebar -->
+    {% include "components/header.html" %}
 
-  <!-- Server Overview & Metrics Banner (Dockraft Layout) -->
-  {% include "components/banner.html" %}
+    <!-- Right Workspace Area -->
+    <div class="app-workspace" id="app-workspace">
+      <!-- Top Telemetry Strip (visible in server mode) -->
+      {% include "components/banner.html" %}
 
-  <!-- Main Tabs View Container -->
-  <main class="main-container">
-    <!-- Tab 0: Asistente Inicial & Instalador -->
-    <section id="tab-installer" class="tab-pane {% if not is_installed %}active{% endif %}">
-      {% include "tabs/installer.html" %}
-    </section>
+      <!-- Main Tabs View Container -->
+      <main class="main-container">
+        <!-- Tab 0: Asistente Inicial & Instalador -->
+        <section id="tab-installer" class="tab-pane">
+          {% include "tabs/installer.html" %}
+        </section>
 
-    <!-- Tab 1: Consola & RCON -->
-    <section id="tab-console" class="tab-pane {% if is_installed %}active{% endif %}">
-      {% include "tabs/console.html" %}
-    </section>
+        <!-- Tab 1: Consola & RCON -->
+        <section id="tab-console" class="tab-pane">
+          {% include "tabs/console.html" %}
+        </section>
 
-    <!-- Tab Clúster: Red Multi-Mapa & Nodos -->
-    <section id="tab-cluster" class="tab-pane">
-      {% include "tabs/cluster.html" %}
-    </section>
+        <!-- Tab Clúster: Red Multi-Mapa & Nodos (Vista Hub inicial) -->
+        <section id="tab-cluster" class="tab-pane active">
+          {% include "tabs/cluster.html" %}
+        </section>
 
+        <!-- Tab 2: Métricas de Recursos -->
+        <section id="tab-metrics" class="tab-pane">
+          {% include "tabs/metrics.html" %}
+        </section>
 
-    <!-- Tab 2: Métricas de Recursos -->
-    <section id="tab-metrics" class="tab-pane">
-      {% include "tabs/metrics.html" %}
-    </section>
+        <!-- Tab 3: Supervivientes -->
+        <section id="tab-players" class="tab-pane">
+          {% include "tabs/players.html" %}
+        </section>
 
-    <!-- Tab 3: Supervivientes -->
-    <section id="tab-players" class="tab-pane">
-      {% include "tabs/players.html" %}
-    </section>
+        <!-- Tab 4: Programar Tareas -->
+        <section id="tab-tasks" class="tab-pane">
+          {% include "tabs/tasks.html" %}
+        </section>
 
-    <!-- Tab 4: Programar Tareas -->
-    <section id="tab-tasks" class="tab-pane">
-      {% include "tabs/tasks.html" %}
-    </section>
+        <!-- Tab 5: Respaldos -->
+        <section id="tab-backups" class="tab-pane">
+          {% include "tabs/backups.html" %}
+        </section>
 
-    <!-- Tab 5: Respaldos -->
-    <section id="tab-backups" class="tab-pane">
-      {% include "tabs/backups.html" %}
-    </section>
+        <!-- Tab 6: Webhooks -->
+        <section id="tab-webhooks" class="tab-pane">
+          {% include "tabs/webhooks.html" %}
+        </section>
 
-    <!-- Tab 6: Webhooks -->
-    <section id="tab-webhooks" class="tab-pane">
-      {% include "tabs/webhooks.html" %}
-    </section>
+        <!-- Tab 7: Archivos -->
+        <section id="tab-files" class="tab-pane">
+          {% include "tabs/files.html" %}
+        </section>
 
-    <!-- Tab 7: Archivos -->
-    <section id="tab-files" class="tab-pane">
-      {% include "tabs/files.html" %}
-    </section>
+        <!-- Tab 8: Configuración -->
+        <section id="tab-settings" class="tab-pane">
+          {% include "tabs/settings.html" %}
+        </section>
 
-    <!-- Tab 8: Configuración -->
-    <section id="tab-settings" class="tab-pane">
-      {% include "tabs/settings.html" %}
-    </section>
+        <!-- Tab 9: Mods de Steam Workshop -->
+        <section id="tab-mods" class="tab-pane">
+          {% include "tabs/mods.html" %}
+        </section>
 
-    <!-- Tab 9: Mods de Steam Workshop -->
-    <section id="tab-mods" class="tab-pane">
-      {% include "tabs/mods.html" %}
-    </section>
-  </main>
+        <!-- Tab 10: Registros de Auditoría -->
+        <section id="tab-logs" class="tab-pane">
+          {% include "tabs/logs.html" %}
+        </section>
 
-  <!-- Panel Footer (Dockraft Layout) -->
-  {% include "footer.html" %}
+        <!-- Tab 11: Usuarios, Roles y Permisos -->
+        <section id="tab-users" class="tab-pane">
+          {% include "tabs/users.html" %}
+        </section>
+
+        <!-- Tab 12: Monitor Global (vista Hub) -->
+        <section id="tab-monitor" class="tab-pane">
+          {% include "tabs/monitor.html" %}
+        </section>
+
+        <!-- Tab 13: Notificaciones Globales (SMTP / Telegram) -->
+        <section id="tab-notifications" class="tab-pane">
+          {% include "tabs/notifications.html" %}
+        </section>
+      </main>
+
+      <!-- Panel Footer -->
+      {% include "footer.html" %}
+    </div>
+  </div>
+
+  <!-- Unified Responsive Modals Container -->
+  {% include "components/modals.html" %}
+
+  <!-- Payloads SSR de hidratación inicial -->
+  <script type="application/json" id="initial-stats-json">{{ stats_json | safe }}</script>
+  <script type="application/json" id="initial-cfg-json">{{ cfg_json | safe }}</script>
+  <script type="application/json" id="initial-ark-ctx-json">{{ ark_ctx_json | safe }}</script>
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/files.js?v=2.0.2"></script>
-  <script src="/static/js/app.js?v=2.0.2"></script>
+  <script>
+    (function () {
+      const shell = document.getElementById('app-shell');
+      const connectAddr = document.getElementById('header-connect-addr');
+      const connectBox = document.getElementById('header-connect-box');
+      if (connectAddr && connectBox) {
+        const host = window.location.hostname || '127.0.0.1';
+        const qPort = connectBox.getAttribute('data-query-port') || '27015';
+        connectAddr.textContent = `${host}:${qPort}`;
+      }
+      window.ArkShell = {
+        getViewMode() {
+          return shell ? shell.getAttribute('data-view-mode') || 'server' : 'server';
+        },
+        setViewMode(mode) {
+          if (!shell) return;
+          const next = mode === 'hub' ? 'hub' : 'server';
+          shell.setAttribute('data-view-mode', next);
+          if (next === 'hub') {
+            const clusterBtn = document.getElementById('tab-btn-cluster');
+            if (clusterBtn) clusterBtn.click();
+          } else {
+            const activeTab = document.querySelector('.tab-pane.active');
+            if (activeTab && activeTab.id === 'tab-cluster') {
+              const consoleBtn = document.getElementById('tab-btn-console');
+              if (consoleBtn) consoleBtn.click();
+            }
+          }
+          window.dispatchEvent(new CustomEvent('ark:view-mode-change', { detail: { mode: next } }));
+        },
+        copyConnectLink() {
+          const host = window.location.hostname || '127.0.0.1';
+          const qPort = (connectBox && connectBox.getAttribute('data-query-port')) || '27015';
+          const link = `steam://connect/${host}:${qPort}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).catch(() => {});
+          }
+          return link;
+        }
+      };
+    })();
+  </script>
+  <script src="/static/js/i18n.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/i18n-ext/i18n-core.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/i18n-ext/i18n-tabs.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/app.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/hub.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/logs.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/console.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/metrics.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/players.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/tasks.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/backups.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/webhooks.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/mods.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/settings.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/installer.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/files.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/users.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/monitor.js?v={{ get_app_version() }}"></script>
+  <script src="/static/js/notifications.js?v={{ get_app_version() }}"></script>
 {% endblock %}

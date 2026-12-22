@@ -1,0 +1,94 @@
+<!-- TAB: REGISTROS DE AUDITORÍA -->
+<div class="card logs-panel" id="logs-audit-panel" style="padding: 24px 28px; margin-bottom: 24px;">
+  <!-- Cabecera -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <span data-i18n="logs.title">Registro de Auditoría y Eventos</span>
+      </h2>
+      <p style="margin: 6px 0 0 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5;" data-i18n="logs.subtitle">
+        Historial cronológico de acciones del servidor, jugadores, tareas, respaldos y errores.
+      </p>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-muted); cursor: pointer; user-select: none; padding: 6px 10px; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+        <input type="checkbox" id="logs-auto-refresh-toggle" style="accent-color: var(--accent-primary);" />
+        <span data-i18n="logs.auto_refresh">Auto-actualizar (5s)</span>
+      </label>
+
+      <button type="button" class="btn btn-outline" id="btn-logs-refresh" style="padding: 7px 14px; font-size: 0.82rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span data-i18n="logs.refresh">Actualizar</span>
+      </button>
+
+      <a class="btn btn-secondary" href="/api/activity/download" style="padding: 7px 14px; font-size: 0.82rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>JSON</span>
+      </a>
+
+      <button type="button" class="btn btn-outline" id="btn-logs-clear" style="padding: 7px 14px; font-size: 0.82rem; color: var(--status-danger); border-color: rgba(212, 91, 91, 0.35);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        <span data-i18n="logs.clear">Limpiar Registros</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de búsqueda y chips de categoría -->
+  <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px;">
+    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+      <div style="position: relative; flex: 1 1 260px; max-width: 480px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input
+          type="search"
+          id="logs-search-input"
+          class="form-control"
+          autocomplete="off"
+          placeholder="Buscar por acción, detalle o usuario..."
+          data-i18n-placeholder="logs.search_placeholder"
+          style="width: 100%; padding: 9px 12px 9px 36px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-main); font-size: 0.85rem; font-family: var(--font-ui);"
+        />
+      </div>
+
+      <div id="logs-meta-summary" style="font-size: 0.78rem; color: var(--text-dim); margin-left: auto; font-family: var(--font-mono);">
+        0 / 0
+      </div>
+    </div>
+
+    <div id="logs-category-chips" role="tablist" aria-label="Filtros de categoría" data-i18n-aria-label="logs.chips_aria" style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button type="button" class="btn btn-secondary logs-chip active" data-category="all" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px; border-color: var(--accent-primary); background: rgba(60, 163, 116, 0.16); color: var(--text-main);" data-i18n="logs.cat_all">Todos</button>
+      <button type="button" class="btn btn-outline logs-chip" data-category="server" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px;" data-i18n="logs.cat_server">Servidor</button>
+      <button type="button" class="btn btn-outline logs-chip" data-category="players" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px;" data-i18n="logs.cat_players">Jugadores</button>
+      <button type="button" class="btn btn-outline logs-chip" data-category="errors" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px;" data-i18n="logs.cat_errors">Errores</button>
+      <button type="button" class="btn btn-outline logs-chip" data-category="config" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px;" data-i18n="logs.cat_config">Configuración</button>
+      <button type="button" class="btn btn-outline logs-chip" data-category="backups" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px;" data-i18n="logs.cat_backups">Respaldos</button>
+      <button type="button" class="btn btn-outline logs-chip" data-category="tasks" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 999px;" data-i18n="logs.cat_tasks">Tareas</button>
+    </div>
+  </div>
+
+  <!-- Tabla responsive de registros -->
+  <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input);">
+    <table class="logs-table" style="width: 100%; border-collapse: collapse; min-width: 680px; font-size: 0.84rem;">
+      <thead>
+        <tr style="background: var(--bg-subtle); border-bottom: 1px solid var(--border-color); text-align: left;">
+          <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap;" data-i18n="logs.col_time">Fecha / Hora</th>
+          <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap;" data-i18n="logs.col_category">Categoría</th>
+          <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;" data-i18n="logs.col_details">Detalle</th>
+          <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap;" data-i18n="logs.col_user">Usuario</th>
+          <th style="padding: 10px 14px; font-weight: 600; color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; text-align: center;" data-i18n="logs.col_status">Estado</th>
+        </tr>
+      </thead>
+      <tbody id="logs-table-body">
+        <tr>
+          <td colspan="5" style="padding: 28px; text-align: center; color: var(--text-dim);" data-i18n="logs.loading">Cargando registros de auditoría...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Estado vacío -->
+  <div id="logs-empty-state" style="display: none; text-align: center; padding: 32px 16px; color: var(--text-dim); font-size: 0.86rem;">
+    <span data-i18n="logs.empty">No hay registros que coincidan con el filtro.</span>
+  </div>
+</div>

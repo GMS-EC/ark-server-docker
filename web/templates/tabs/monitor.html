@@ -1,0 +1,109 @@
+<!-- TAB: MONITOR GLOBAL -->
+<div id="monitor-panel">
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span data-i18n="monitor.title">Monitor de Red y Rendimiento (Todos los Servidores)</span>
+      </h2>
+      <p style="margin: 6px 0 0 0; color: var(--text-muted); font-size: 0.85rem;" data-i18n="monitor.subtitle">
+        CPU, RAM, jugadores y tráfico de red en vivo del panel y de todos los mapas del clúster.
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline" id="btn-monitor-clear" data-i18n="monitor.clear_history" style="padding: 7px 14px; font-size: 0.82rem;">Vaciar Historial</button>
+  </div>
+
+  <div id="monitor-error-box" style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.84rem;"></div>
+
+  <!-- KPIs -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px;">
+    <div class="card" style="padding: 14px 16px; border-left: 3px solid #f59e0b;">
+      <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600;" data-i18n="monitor.kpi_cpu">CPU App (Panel + ARK)</div>
+      <div id="mon-kpi-cpu" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); margin-top: 6px;">0.0%</div>
+      <div id="mon-kpi-cpu-sub" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">- vCPU</div>
+    </div>
+    <div class="card" style="padding: 14px 16px; border-left: 3px solid #3ca374;">
+      <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600;" data-i18n="monitor.kpi_ram">RAM App (Panel + ARK)</div>
+      <div id="mon-kpi-ram" style="font-size: 1.25rem; font-weight: 700; font-family: var(--font-mono); margin-top: 6px;">0.0%</div>
+      <div id="mon-kpi-ram-sub" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">0 / 0 GB</div>
+    </div>
+    <div class="card" style="padding: 14px 16px; border-left: 3px solid #ec4899;">
+      <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600;" data-i18n="monitor.kpi_disk">Disco App / Cuota</div>
+      <div id="mon-kpi-disk" style="font-size: 1.2rem; font-weight: 700; font-family: var(--font-mono); margin-top: 6px;">0.00 GB</div>
+      <div id="mon-kpi-disk-sub" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;" data-i18n="monitor.kpi_disk_no_quota">Sin cuota fija</div>
+    </div>
+    <div id="mon-kpi-net-card" class="card" style="padding: 14px 16px; border-left: 3px solid #22d3ee;" title="Origen del tráfico de red medido" data-i18n-title="monitor.kpi_net_title">
+      <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600;" data-i18n="monitor.kpi_net">Tráfico Actual</div>
+      <div id="mon-kpi-net" style="font-size: 1.05rem; font-weight: 700; font-family: var(--font-mono); margin-top: 6px;">↓ 0 KB/s · ↑ 0 KB/s</div>
+      <div id="mon-kpi-net-sub" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">Media: ↓ 0 · ↑ 0</div>
+    </div>
+    <div id="mon-kpi-peaks-card" class="card" style="padding: 14px 16px; border-left: 3px solid #a78bfa;" title="Picos y total acumulado desde la misma fuente de red" data-i18n-title="monitor.kpi_peaks_title">
+      <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600;" data-i18n="monitor.kpi_peaks">Picos de Sesión</div>
+      <div id="mon-kpi-peaks" style="font-size: 1.05rem; font-weight: 700; font-family: var(--font-mono); margin-top: 6px;">↓ 0 KB/s · ↑ 0 KB/s</div>
+      <div id="mon-kpi-peaks-sub" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">Transferido: ↓ 0 · ↑ 0</div>
+    </div>
+    <div class="card" style="padding: 14px 16px; border-left: 3px solid #3b82f6;">
+      <div style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600;" data-i18n="monitor.kpi_players">Servidores y Jugadores</div>
+      <div id="mon-kpi-players" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono); margin-top: 6px;">0 jug · 0 / 0 online</div>
+      <div id="mon-kpi-net-err" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 4px;">0 drop · 0 err</div>
+    </div>
+  </div>
+
+  <!-- Gráfica de rendimiento -->
+  <div class="card" style="padding: 18px 20px; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--text-main);" data-i18n="monitor.perf_title">Rendimiento General por Servidor</h3>
+        <span id="mon-samples-perf" style="font-size: 0.7rem; color: var(--text-dim);">0 muestras</span>
+        <div id="mon-mode-tabs" style="display: inline-flex; gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary mon-mode-btn" data-mon-mode="cpu" data-i18n="monitor.mode_cpu" style="padding: 3px 10px; font-size: 0.74rem;">CPU %</button>
+          <button type="button" class="btn btn-outline mon-mode-btn" data-mon-mode="ram" data-i18n="monitor.mode_ram" style="padding: 3px 10px; font-size: 0.74rem;">RAM %</button>
+          <button type="button" class="btn btn-outline mon-mode-btn" data-mon-mode="server_ram" data-i18n="monitor.mode_server_ram" style="padding: 3px 10px; font-size: 0.74rem;">RAM por servidor (GB)</button>
+          <button type="button" class="btn btn-outline mon-mode-btn" data-mon-mode="players" data-i18n="monitor.mode_players" style="padding: 3px 10px; font-size: 0.74rem;">Jugadores</button>
+        </div>
+      </div>
+      <div id="mon-perf-legend" style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem;"></div>
+    </div>
+    <div style="position: relative; height: 260px;">
+      <canvas id="mon-chart-perf"></canvas>
+    </div>
+  </div>
+
+  <!-- Gráfica de tráfico -->
+  <div class="card" style="padding: 18px 20px; margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--text-main);" data-i18n="monitor.net_title">Tráfico en Vivo</h3>
+        <span id="mon-net-source" style="font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: rgba(34,211,238,0.12); color: #22d3ee; border: 1px solid rgba(34,211,238,0.3);" title="Origen de los contadores de red" data-i18n-title="monitor.net_source_title" data-i18n="monitor.net_source_detecting">Detectando origen...</span>
+        <span id="mon-samples-net" style="font-size: 0.7rem; color: var(--text-dim);">0 muestras</span>
+      </div>
+      <div style="display: flex; gap: 14px; font-size: 0.74rem; color: var(--text-muted);">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#22d3ee;margin-right:5px;"></span><span data-i18n="monitor.legend_rx">Bajada (↓ RX)</span></span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#a78bfa;margin-right:5px;"></span><span data-i18n="monitor.legend_tx">Subida (↑ TX)</span></span>
+      </div>
+    </div>
+    <div style="position: relative; height: 240px;">
+      <canvas id="mon-chart-net"></canvas>
+    </div>
+  </div>
+
+  <!-- Tabla por servidor -->
+  <div class="card" style="padding: 18px 20px;">
+    <h3 style="margin: 0 0 12px 0; font-size: 0.98rem; font-weight: 700; color: var(--text-main);" data-i18n="monitor.servers_title">Servidores</h3>
+    <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input);">
+      <table style="width: 100%; border-collapse: collapse; min-width: 520px; font-size: 0.84rem;">
+        <thead>
+          <tr style="background: var(--bg-subtle); text-align: left; border-bottom: 1px solid var(--border-color);">
+            <th style="padding: 9px 14px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="monitor.col_server">Servidor</th>
+            <th style="padding: 9px 14px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="monitor.col_status">Estado</th>
+            <th style="padding: 9px 14px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="monitor.col_players">Jugadores</th>
+            <th style="padding: 9px 14px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="monitor.col_ram">RAM</th>
+          </tr>
+        </thead>
+        <tbody id="mon-servers-tbody">
+          <tr><td colspan="4" style="padding: 20px; text-align: center; color: var(--text-dim);" data-i18n="monitor.servers_empty">Sin servidores creados.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

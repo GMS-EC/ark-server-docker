@@ -19,14 +19,18 @@ Esta guía detalla cómo personalizar completamente tu servidor de ARK, desde la
 
 #### 📄 1. Variables de Entorno de Docker (`.env`)
 
-En la arquitectura v2.0, el archivo `.env` y el `docker-compose.yml` se reservan **exclusivamente para la infraestructura técnica** del contenedor:
+En la arquitectura v2.3, el archivo `.env` y el `docker-compose.yml` se reservan **exclusivamente para la infraestructura técnica** del contenedor (y en ejecución local `app/config.py` también carga `.env` automáticamente sin sobrescribir variables reales del entorno):
 
 | Variable | Valor por Defecto | Descripción Técnica |
 |----------|-------------------|---------------------|
 | `TZ` | `America/Guayaquil` | Zona horaria del contenedor para programaciones y registros de consola. |
-| `PANEL_USER` | `admin` | Usuario administrador para iniciar sesión en la interfaz gráfica. |
-| `PANEL_PASSWORD` | `adminpassword` | Contraseña para iniciar sesión en el panel web. |
+| `PANEL_USER` | `admin` | Usuario inicial `owner` *(solo se crea la primera vez cuando la tabla `users` en SQLite está vacía)*. |
+| `PANEL_PASSWORD` | `adminpassword` | Contraseña inicial del `owner` *(mínimo 8 caracteres recomendados; si ya existe la BD, cámbiala desde la pestaña Usuarios)*. |
+| `SECRET_KEY` | *(auto-generada en `.ark_state/.secret_key`)* | Clave criptográfica para sesiones y cifrado en reposo `enc1$` (`openssl rand -hex 32`). |
 | `PUID` / `PGID` | `1000` | ID de usuario y grupo de Linux para asegurar permisos en los volúmenes montados. |
+
+> [!NOTE]
+> **Clúster Multi-Servidor (en otro equipo o VPS):** ARK vincula los servidores del clúster mediante dos requisitos idénticos: el mismo **`CLUSTER_ID`** y una carpeta **`/clusters`** compartida (en el mismo host se comparte por volumen Docker; entre servidores físicos/VPS distintos se comparte vía **NFS** o **SMB/Samba**). Además, el panel ahora inicia **vacío (0 mapas)** para que elijas qué mapa crear desde **Nuevo Mapa**.
 
 ---
 
@@ -51,7 +55,11 @@ Para eliminar duplicidades, evitar reiniciar contenedores y brindar una experien
   - **Matriz de Eventos Activos**: Casillas para activar/desactivar notificaciones individuales (Inicio de carga, Servidor online, Apagado, Aviso por horario, Respaldos, Dino Wipe, Reinicios y Jugadores).
   - Botón de **Probar Notificación** en vivo.
 * 🌐 **Pestaña Clúster**:
-  - Creación y vinculación de hasta 12 mapas oficiales interconectados por obeliscos compartidos (`/clusters/ArkCluster`) con aislamiento automático de carpetas y puertos sin colisiones.
+  - Inicia **vacía (0 mapas)** en instalaciones nuevas. Permite crear y vincular hasta 12 mapas oficiales interconectados por obeliscos compartidos (`/clusters/ArkCluster`) con aislamiento automático de carpetas (`AltSaveDir`), puertos sin colisiones y eliminación de cualquier nodo detenido.
+* 👥 **Pestaña Usuarios, Roles y Permisos (RBAC)**:
+  - Gestión multi-usuario con 5 roles integrados (`owner`, `admin`, `operator`, `moderator`, `viewer`), roles personalizados, alcance por mapa (`*` o instancias específicas), overrides de permisos y cambio de contraseña propia *(mínimo 8 caracteres)*.
+* 📋 **Pestaña Registros (Auditoría)**:
+  - Filtro por categoría, búsqueda en tiempo real, auto-actualización y descarga JSON.
 
 ##### ⚡ Configuración Centralizada en la Interfaz Web (Versión 2.0+)
 En la versión 2.0+, para evitar duplicaciones y reiniciar el contenedor, las siguientes áreas se configuran **100% dentro del Panel Web**:

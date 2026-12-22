@@ -1,0 +1,154 @@
+<!-- TAB: NOTIFICACIONES GLOBALES (SMTP + TELEGRAM) -->
+<div id="notifications-panel" style="max-width: 920px;">
+  <div style="margin-bottom: 20px;">
+    <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--text-main);" data-i18n="notifications.title">Notificaciones</h2>
+    <p style="margin: 6px 0 0 0; color: var(--text-muted); font-size: 0.85rem;" data-i18n="notifications.subtitle">
+      Configura el correo SMTP para alertas de seguridad y las alertas de Telegram para caídas y fallas críticas.
+    </p>
+  </div>
+
+  <div id="notif-error-box" style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(212, 91, 91, 0.12); border: 1px solid rgba(212, 91, 91, 0.4); color: #f8a5a5; font-size: 0.84rem;"></div>
+
+  <!-- Acordeón 1: Configuración SMTP -->
+  <details class="card" id="notif-acc-smtp" style="padding: 0; margin-bottom: 14px; overflow: hidden;">
+    <summary style="padding: 16px 20px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; user-select: none;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <strong style="font-size: 0.94rem; color: var(--text-main);" data-i18n="notifications.smtp_title">Configuración SMTP (Alertas de seguridad)</strong>
+        <span id="notif-smtp-status-badge" style="font-size: 0.76rem; color: var(--text-dim);" data-i18n="notifications.status_disabled">Deshabilitado</span>
+      </div>
+      <span style="color: var(--text-dim); font-size: 0.8rem;">▾</span>
+    </summary>
+    <form id="notif-smtp-form" autocomplete="off" style="padding: 16px 20px; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 14px;">
+      <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-main); cursor: pointer;">
+        <input type="checkbox" id="smtp-enabled" style="accent-color: var(--accent-primary);">
+        <span data-i18n="notifications.smtp_enable">Habilitar envíos por SMTP</span>
+      </label>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="smtp-host" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_host">Servidor SMTP (Host)</label>
+          <input type="text" id="smtp-host" class="form-input" placeholder="ej. smtp.gmail.com" data-i18n-placeholder="notifications.smtp_host_placeholder" style="width: 100%; box-sizing: border-box;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="smtp-port" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_port">Puerto</label>
+          <input type="number" id="smtp-port" class="form-input" value="587" min="1" max="65535" style="width: 100%; box-sizing: border-box;">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="smtp-username" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_username">Usuario SMTP</label>
+          <input type="text" id="smtp-username" class="form-input" placeholder="correo@dominio.com" data-i18n-placeholder="notifications.smtp_username_placeholder" style="width: 100%; box-sizing: border-box;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="smtp-password" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;"><span data-i18n="notifications.smtp_password">Contraseña / App Password</span> <span id="smtp-pwd-hint" style="color: var(--accent-primary);"></span></label>
+          <input type="password" id="smtp-password" class="form-input" placeholder="Dejar vacío para mantener la actual" data-i18n-placeholder="notifications.smtp_password_placeholder" autocomplete="new-password" style="width: 100%; box-sizing: border-box;">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="smtp-from" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_from">Correo remitente (From)</label>
+          <input type="email" id="smtp-from" class="form-input" placeholder="ark@tudominio.com" data-i18n-placeholder="notifications.smtp_from_placeholder" style="width: 100%; box-sizing: border-box;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="smtp-to" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.smtp_to">Correo destinatario (To)</label>
+          <input type="email" id="smtp-to" class="form-input" placeholder="admin@tudominio.com" data-i18n-placeholder="notifications.smtp_to_placeholder" style="width: 100%; box-sizing: border-box;">
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 18px; flex-wrap: wrap;">
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
+          <input type="checkbox" id="smtp-use-tls" checked style="accent-color: var(--accent-primary);">
+          <span data-i18n="notifications.smtp_tls">STARTTLS (puerto 587)</span>
+        </label>
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
+          <input type="checkbox" id="smtp-use-ssl" style="accent-color: var(--accent-primary);">
+          <span data-i18n="notifications.smtp_ssl">SSL/TLS directo (puerto 465)</span>
+        </label>
+      </div>
+
+      <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline" id="btn-smtp-test" data-i18n="notifications.smtp_test" style="padding: 7px 14px; font-size: 0.82rem;">Enviar correo de prueba</button>
+        <button type="submit" class="btn btn-primary" id="btn-smtp-save" data-i18n="notifications.smtp_save" style="padding: 7px 16px; font-size: 0.82rem;">Guardar SMTP</button>
+      </div>
+    </form>
+  </details>
+
+  <!-- Acordeón 2: Notificaciones Telegram -->
+  <details class="card" id="notif-acc-telegram" style="padding: 0; margin-bottom: 14px; overflow: hidden;">
+    <summary style="padding: 16px 20px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; user-select: none;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <strong style="font-size: 0.94rem; color: var(--text-main);" data-i18n="notifications.tg_title">Notificaciones Telegram (Caídas y Fallas críticas)</strong>
+        <span id="notif-tg-status-badge" style="font-size: 0.76rem; color: var(--text-dim);" data-i18n="notifications.status_disabled">Deshabilitado</span>
+      </div>
+      <span style="color: var(--text-dim); font-size: 0.8rem;">▾</span>
+    </summary>
+    <form id="notif-tg-form" autocomplete="off" style="padding: 16px 20px; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 14px;">
+      <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-main); cursor: pointer;">
+        <input type="checkbox" id="tg-enabled" style="accent-color: var(--accent-primary);">
+        <span data-i18n="notifications.tg_enable">Habilitar alertas por Telegram</span>
+      </label>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="tg-bot-token" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;"><span data-i18n="notifications.tg_bot_token">Bot Token</span> <span id="tg-token-hint" style="color: var(--accent-primary);"></span></label>
+          <input type="password" id="tg-bot-token" class="form-input" placeholder="123456:ABC-DEF..." autocomplete="new-password" style="width: 100%; box-sizing: border-box;">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="tg-chat-id" style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px;" data-i18n="notifications.tg_chat_id">Chat ID</label>
+          <input type="text" id="tg-chat-id" class="form-input" placeholder="ej. 123456789 o -100..." data-i18n-placeholder="notifications.tg_chat_id_placeholder" style="width: 100%; box-sizing: border-box;">
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 18px; flex-wrap: wrap;">
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
+          <input type="checkbox" id="tg-notify-crashes" checked style="accent-color: var(--accent-primary);">
+          <span data-i18n="notifications.tg_notify_crashes">Notificar caídas / crash-loop</span>
+        </label>
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
+          <input type="checkbox" id="tg-notify-security" checked style="accent-color: var(--accent-primary);">
+          <span data-i18n="notifications.tg_notify_security">Notificar eventos de seguridad</span>
+        </label>
+      </div>
+
+      <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline" id="btn-tg-test" data-i18n="notifications.tg_test" style="padding: 7px 14px; font-size: 0.82rem;">Probar Telegram</button>
+        <button type="submit" class="btn btn-primary" id="btn-tg-save" data-i18n="notifications.tg_save" style="padding: 7px 16px; font-size: 0.82rem;">Guardar Telegram</button>
+      </div>
+    </form>
+  </details>
+
+  <!-- Acordeón 3: Registro de envíos recientes -->
+  <details class="card" id="notif-acc-logs" style="padding: 0; overflow: hidden;">
+    <summary style="padding: 16px 20px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; user-select: none;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <strong style="font-size: 0.94rem; color: var(--text-main);" data-i18n="notifications.logs_title">Registro de Envíos Recientes (SMTP / Telegram)</strong>
+        <span id="notif-logs-count" style="font-size: 0.76rem; color: var(--text-dim);">0</span>
+      </div>
+      <span style="color: var(--text-dim); font-size: 0.8rem;">▾</span>
+    </summary>
+    <div style="padding: 16px 20px; border-top: 1px solid var(--border-color);">
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px;">
+        <button type="button" class="btn btn-outline" id="btn-notif-logs-refresh" data-i18n="common.refresh" style="padding: 5px 12px; font-size: 0.78rem;">Actualizar</button>
+        <button type="button" class="btn btn-outline" id="btn-notif-logs-clear" data-i18n="notifications.logs_clear" style="padding: 5px 12px; font-size: 0.78rem; color: var(--status-danger); border-color: rgba(212, 91, 91, 0.35);">Limpiar historial</button>
+      </div>
+      <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input);">
+        <table style="width: 100%; border-collapse: collapse; min-width: 600px; font-size: 0.82rem;">
+          <thead>
+            <tr style="background: var(--bg-subtle); border-bottom: 1px solid var(--border-color); text-align: left;">
+              <th style="padding: 9px 12px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="notifications.col_date">Fecha</th>
+              <th style="padding: 9px 12px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="notifications.col_channel">Canal</th>
+              <th style="padding: 9px 12px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="notifications.col_recipient">Destino</th>
+              <th style="padding: 9px 12px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="notifications.col_subject">Asunto / Detalle</th>
+              <th style="padding: 9px 12px; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted);" data-i18n="notifications.col_status">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="notif-logs-tbody">
+            <tr><td colspan="5" style="padding: 20px; text-align: center; color: var(--text-dim);" data-i18n="notifications.logs_empty">Sin envíos registrados.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</div>

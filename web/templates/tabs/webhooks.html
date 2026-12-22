@@ -1,23 +1,23 @@
-<!-- TAB: WEBHOOKS DISCORD (Dockraft Style) -->
+<!-- TAB: WEBHOOKS DISCORD -->
 <div class="card" style="margin-bottom: 20px;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 14px; flex-wrap: wrap; gap: 10px;">
     <div>
       <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: #f0f6fc; display: flex; align-items: center; gap: 8px;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span>Integración con Discord Webhooks</span>
+        <span data-i18n="webhooks.title">Integración con Discord Webhooks</span>
       </h2>
-      <p style="margin: 4px 0 0 0; color: var(--text-dim); font-size: 0.85rem;">
+      <p style="margin: 4px 0 0 0; color: var(--text-dim); font-size: 0.85rem;" data-i18n="webhooks.subtitle">
         Notificaciones automáticas en tiempo real con embeds enriquecidos hacia tu canal de Discord.
       </p>
     </div>
     <div style="display: flex; gap: 10px;">
       <button class="btn btn-primary" onclick="saveWebhookSettings()" style="padding: 7px 18px; font-size: 0.84rem;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-        <span>Guardar Webhook</span>
+        <span data-i18n="webhooks.btn_save">Guardar Webhook</span>
       </button>
       <button class="btn btn-secondary" onclick="testWebhookNotification()" style="padding: 7px 16px; font-size: 0.84rem;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-        <span>Probar Notificación</span>
+        <span data-i18n="webhooks.btn_test">Probar Notificación</span>
       </button>
     </div>
   </div>
@@ -25,106 +25,198 @@
   <!-- Parámetros Principales de Conexión -->
   <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px;">
     <div class="form-group" style="margin-bottom: 0;">
-      <label class="form-label" for="webhook-url">Discord Webhook URL</label>
-      <input type="text" id="webhook-url" class="form-input" placeholder="https://discord.com/api/webhooks/..." style="font-family: var(--font-mono); font-size: 0.85rem; width: 100%;">
-      <small style="color: var(--text-dim); font-size: 0.75rem; margin-top: 4px; display: block;">
-        Obtén la URL en Discord: <em>Ajustes del Canal &rarr; Integraciones &rarr; Webhooks &rarr; Copiar URL</em>.
+      <label class="form-label" for="webhook-url" data-i18n="webhooks.url_label">Discord Webhook URL</label>
+      <input type="text" id="webhook-url" class="form-input" placeholder="https://discord.com/api/webhooks/..." data-i18n-placeholder="webhooks.url_placeholder" style="font-family: var(--font-mono); font-size: 0.85rem; width: 100%;">
+      <small style="color: var(--text-dim); font-size: 0.75rem; margin-top: 4px; display: block;" data-i18n="webhooks.url_hint">
+        Obtén la URL en Discord: Ajustes del Canal → Integraciones → Webhooks → Copiar URL.
       </small>
     </div>
 
     <div class="form-group" style="margin-bottom: 0;">
-      <label class="form-label" for="webhook-lang">Idioma de Notificaciones</label>
+      <label class="form-label" for="webhook-lang" data-i18n="webhooks.lang_label">Idioma de Notificaciones</label>
       <select id="webhook-lang" class="form-select" style="font-size: 0.85rem; width: 100%;">
         <option value="es">Español (es)</option>
         <option value="en">English (en)</option>
       </select>
-      <small style="color: var(--text-dim); font-size: 0.75rem; margin-top: 4px; display: block;">
+      <small style="color: var(--text-dim); font-size: 0.75rem; margin-top: 4px; display: block;" data-i18n="webhooks.lang_hint">
         Idioma en el que se redactarán los títulos y descripciones del embed.
       </small>
     </div>
   </div>
 
-  <!-- Selección de Tipos de Eventos (Dockraft Event Grid) -->
+  <!-- Tipos de eventos -->
   <div>
     <h3 style="font-size: 0.95rem; font-weight: 600; color: #58a6ff; margin: 0 0 8px 0; display: flex; align-items: center; gap: 6px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      <span>Eventos Activos a Notificar</span>
+      <span data-i18n="webhooks.events_title">Eventos Activos a Notificar</span>
     </h3>
-    <p style="font-size: 0.80rem; color: var(--text-muted); margin: 0 0 14px 0;">
+    <p style="font-size: 0.80rem; color: var(--text-muted); margin: 0 0 14px 0;" data-i18n="webhooks.events_subtitle">
       Elige qué sucesos enviarán un mensaje a tu canal de Discord para mantener informada a tu comunidad.
     </p>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+    <style>
+      .wh-event-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 12px;
+      }
+      .wh-event-card {
+        padding: 14px 16px;
+        background: var(--bg-input);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        cursor: pointer;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        margin: 0;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .wh-event-card:hover {
+        border-color: rgba(60, 163, 116, 0.45);
+        background: var(--bg-card-hover);
+      }
+      .wh-switch {
+        position: relative;
+        display: inline-block;
+        width: 42px;
+        height: 24px;
+        flex-shrink: 0;
+      }
+      .wh-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+        position: absolute;
+      }
+      .wh-switch-slider {
+        position: absolute;
+        inset: 0;
+        background-color: #2c313a;
+        border: 1px solid #3c424d;
+        border-radius: 999px;
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+      }
+      .wh-switch-slider::before {
+        content: "";
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        left: 2px;
+        top: 2px;
+        background-color: #e5e7eb;
+        border-radius: 50%;
+        transition: transform 0.18s ease;
+      }
+      .wh-switch input:checked + .wh-switch-slider {
+        background-color: var(--accent-primary, #3ca374);
+        border-color: var(--accent-primary-hover, #4ab885);
+      }
+      .wh-switch input:checked + .wh-switch-slider::before {
+        transform: translateX(18px);
+      }
+      .wh-switch input:focus-visible + .wh-switch-slider {
+        outline: 2px solid var(--accent-primary-hover, #4ab885);
+        outline-offset: 2px;
+      }
+    </style>
+
+    <div class="wh-event-grid">
       <!-- Evento 1: Servidor Online -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-start" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #3fb950; display: block;">🚀 Servidor 100% Online</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Avisa cuando el servidor termina de cargar y está listo para recibir jugadores.</span>
+      <label class="wh-event-card" for="wh-evt-start">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_start">Servidor 100% Online</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_start_desc">Avisa cuando el servidor termina de cargar y está listo para recibir jugadores.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-start" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 2: Inicio de Carga -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-starting" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #f0883e; display: block;">⏳ Inicio de Arranque</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Avisa en cuanto se enciende el proceso y comienza a cargar mods y mundo en RAM.</span>
+      <label class="wh-event-card" for="wh-evt-starting">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_starting">Inicio de Arranque</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_starting_desc">Avisa en cuanto se enciende el proceso y comienza a cargar mods y mundo en RAM.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-starting" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 3: Servidor Apagado -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-shutdown" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #f85149; display: block;">🛑 Servidor Apagado</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Notifica cuando el servidor se detiene de forma limpia y segura.</span>
+      <label class="wh-event-card" for="wh-evt-shutdown">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_shutdown">Servidor Apagado</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_shutdown_desc">Notifica cuando el servidor se detiene de forma limpia y segura.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-shutdown" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 4: Aviso de Apagado Programado -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-shutdown-warn" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #e3b341; display: block;">⚠️ Aviso de Apagado por Horario</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Envía una alerta previa minutos antes del corte fijado en el Power Schedule.</span>
+      <label class="wh-event-card" for="wh-evt-shutdown-warn">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_shutdown_warn">Aviso de Apagado por Horario</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_shutdown_warn_desc">Envía una alerta previa minutos antes del corte fijado en el Power Schedule.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-shutdown-warn" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 5: Copias de Seguridad -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-backup" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #58a6ff; display: block;">📦 Copias de Seguridad</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Informa cuando se completa un respaldo periódico con su peso en megabytes.</span>
+      <label class="wh-event-card" for="wh-evt-backup">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_backup_alt">Copias de Seguridad</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_backup_alt_desc">Informa cuando se completa un respaldo periódico con su peso en megabytes.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-backup" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 6: Dino Wipe Automático -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-dino-wipe" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #d29922; display: block;">🦕 Dino Wipe (Repoblación)</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Notifica cuando se limpian los dinos salvajes para renovar niveles en el mapa.</span>
+      <label class="wh-event-card" for="wh-evt-dino-wipe">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_dino_wipe">Dino Wipe (Repoblación)</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_dino_wipe_desc">Notifica cuando se limpian los dinos salvajes para renovar niveles en el mapa.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-dino-wipe" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 7: Reinicios Programados -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-restart" checked style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #bc8cff; display: block;">🔄 Reinicios Programados</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Avisa cuando se inicia la cuenta regresiva de reinicio periódico de fluidez.</span>
+      <label class="wh-event-card" for="wh-evt-restart">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_restart">Reinicios Programados</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_restart_desc">Avisa cuando se inicia la cuenta regresiva de reinicio periódico de fluidez.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-restart" checked>
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
 
       <!-- Evento 8: Conexión de Supervivientes -->
-      <label class="card" style="padding: 12px 14px; background: var(--bg-subtle); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border: 1px solid var(--border-color); border-radius: 6px; margin: 0;">
-        <input type="checkbox" id="wh-evt-players" style="margin-top: 3px; cursor: pointer;">
-        <div>
-          <strong style="font-size: 0.84rem; color: #79c0ff; display: block;">👥 Supervivientes (Entradas / Salidas)</strong>
-          <span style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.3; display: block;">Notifica cuando jugadores entran o abandonan el servidor.</span>
+      <label class="wh-event-card" for="wh-evt-players">
+        <div style="min-width: 0;">
+          <strong style="font-size: 0.85rem; color: var(--text-main); display: block; margin-bottom: 3px;" data-i18n="webhooks.evt_players">Supervivientes (Entradas / Salidas)</strong>
+          <span style="font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; display: block;" data-i18n="webhooks.evt_players_desc">Notifica cuando jugadores entran o abandonan el servidor.</span>
         </div>
+        <span class="wh-switch">
+          <input type="checkbox" id="wh-evt-players">
+          <span class="wh-switch-slider"></span>
+        </span>
       </label>
     </div>
   </div>

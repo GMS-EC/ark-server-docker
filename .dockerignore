@@ -7,6 +7,7 @@
 .env.*
 
 # Local runtime directories & volumes
+data/
 steamcmd/
 ark-backups/
 clusters/
@@ -18,12 +19,16 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Markdown documentation (only Documents/branding is needed by Dockerfile)
+# Markdown documentation (CHANGELOG.md and Documents/branding are needed by Dockerfile)
 README.md
-CHANGELOG.md
 CONTRIBUTING.md
+MIGRATION_STATUS.md
 Documents/*
 !Documents/branding/
+
+# Development & test files
+tests/
+dockraft/
 
 # IDE & system noise
 .idea/

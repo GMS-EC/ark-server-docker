@@ -1,26 +1,407 @@
-// --- Sanitización XSS Global ---
+// --- Utilidades Compartidas Globales (window.ArkUtils) ---
+(function (global) {
+    "use strict";
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function t(key, vars, fallback) {
+        if (global.I18n && typeof global.I18n.t === "function") {
+            return global.I18n.t(key, vars, fallback);
+        }
+        if (global.App && typeof global.App.t === "function") {
+            return global.App.t(key, vars, fallback);
+        }
+        return fallback !== undefined ? fallback : key;
+    }
+
+    function notify(msg, type) {
+        const text = msg === null || msg === undefined ? "" : String(msg);
+        if (global.App && typeof global.App.showToast === "function") {
+            global.App.showToast(text, type || "info");
+        } else if (typeof global.showToast === "function") {
+            global.showToast(text, type || "info");
+        }
+    }
+
+    function getEl(id) {
+        if (typeof document === "undefined" || !document.getElementById) return null;
+        return document.getElementById(id);
+    }
+
+    function getVal(id, fallback = "") {
+        const el = getEl(id);
+        return el ? el.value : fallback;
+    }
+
+    function setVal(id, val) {
+        const el = getEl(id);
+        if (el) el.value = val;
+    }
+
+    function formatApiError(payload, fallback) {
+        if (payload && typeof payload === "object") {
+            if (typeof payload.detail === "string" && payload.detail.trim()) {
+                return payload.detail.trim();
+            }
+            if (Array.isArray(payload.detail) && payload.detail.length > 0) {
+                const parts = payload.detail.map((item) => {
+                    if (typeof item === "string") return item;
+                    if (item && typeof item === "object") {
+                        const loc = Array.isArray(item.loc) ? item.loc.slice(1).join(".") : "";
+                        const msg = item.msg || item.message || String(item);
+                        return loc ? `${loc}: ${msg}` : String(msg);
+                    }
+                    return String(item);
+                }).filter(Boolean);
+                if (parts.length > 0) return parts.join("; ");
+            }
+            if (typeof payload.error === "string" && payload.error.trim()) {
+                return payload.error.trim();
+            }
+            if (typeof payload.message === "string" && payload.message.trim()) {
+                return payload.message.trim();
+            }
+        } else if (typeof payload === "string" && payload.trim()) {
+            return payload.trim();
+        }
+        if (typeof fallback === "number") {
+            return `Error HTTP ${fallback || 0}`;
+        }
+        return fallback !== undefined ? fallback : "Error HTTP 0";
+    }
+
+    function hasControlChars(str) {
+        const text = str === null || str === undefined ? "" : String(str);
+        for (let i = 0; i < text.length; i++) {
+            const code = text.charCodeAt(i);
+            if (code < 32 || code === 127) return true;
+        }
+        return false;
+    }
+
+    function validateCommand(val, { maxLen = 512, label = "Comando", i18nPrefix = "" } = {}) {
+        const raw = val === null || val === undefined ? "" : String(val);
+        if (hasControlChars(raw)) {
+            const key = i18nPrefix ? `${i18nPrefix}.cmd_control_chars` : "common.cmd_control_chars";
+            return {
+                ok: false,
+                error: t(key, { label }, `${label} no puede contener saltos de línea ni caracteres de control.`)
+            };
+        }
+        const trimmed = raw.trim();
+        if (trimmed.length > maxLen) {
+            const key = i18nPrefix ? `${i18nPrefix}.cmd_too_long` : "common.cmd_too_long";
+            return {
+                ok: false,
+                error: t(key, { label, maxLen }, `${label} no puede superar los ${maxLen} caracteres.`)
+            };
+        }
+        return { ok: true, value: trimmed };
+    }
+
+    function validateStrictInt(raw, { min, max, label = "Valor", i18nPrefix = "" } = {}) {
+        if (typeof raw === "boolean" || raw === null || raw === undefined) {
+            const key = i18nPrefix ? `${i18nPrefix}.int_invalid` : "common.int_invalid";
+            return {
+                ok: false,
+                error: t(key, { label, min, max }, `${label} debe ser un número entero entre ${min} y ${max}.`)
+            };
+        }
+        const cleaned = String(raw).trim();
+        if (!/^\d+$/.test(cleaned)) {
+            const key = i18nPrefix ? `${i18nPrefix}.int_invalid` : "common.int_invalid";
+            return {
+                ok: false,
+                error: t(key, { label, min, max }, `${label} debe ser un número entero entre ${min} y ${max}.`)
+            };
+        }
+        const num = Number(cleaned);
+        if (!Number.isSafeInteger(num) || num < min || num > max) {
+            const key = i18nPrefix ? `${i18nPrefix}.int_range` : "common.int_range";
+            return {
+                ok: false,
+                error: t(key, { label, min, max }, `${label} debe estar entre ${min} y ${max}.`)
+            };
+        }
+        return { ok: true, value: num };
+    }
+
+    function askConfirm(opts) {
+        if (global.App && typeof global.App.confirm === "function") {
+            return Promise.resolve(global.App.confirm(opts)).then(Boolean);
+        }
+        if (typeof global.confirm === "function") {
+            const promptText = (opts && typeof opts === "object")
+                ? (opts.message || opts.title || "¿Confirmar acción?")
+                : String(opts || "¿Confirmar acción?");
+            return Promise.resolve(Boolean(global.confirm(promptText)));
+        }
+        return Promise.resolve(false);
+    }
+
+    global.ArkUtils = {
+        escapeHtml,
+        t,
+        notify,
+        getEl,
+        getVal,
+        setVal,
+        formatApiError,
+        hasControlChars,
+        validateCommand,
+        validateStrictInt,
+        askConfirm
+    };
+})(typeof window !== "undefined" ? window : globalThis);
+
 function escapeHtml(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+    return (typeof window !== "undefined" ? window : globalThis).ArkUtils.escapeHtml(str);
 }
 
 // ARK Server Manager Main Client Script
-let ws = null;
-let metricsChart = null;
-let currentInstanceId = localStorage.getItem("ark_active_instance") || "main";
+let currentInstanceId = (typeof localStorage !== "undefined" && localStorage.getItem("ark_active_instance")) || "main";
 let clusterData = null;
-let isAutoScroll = true;
-let commandHistory = JSON.parse(localStorage.getItem("ark_cmd_history") || "[]");
-let cmdHistoryIndex = -1;
-let cmdDraft = "";
+
+function syncInstanceCookie(instanceId) {
+    if (typeof document === "undefined") return;
+    const cleaned = (typeof instanceId === "string") ? instanceId.trim() : "";
+    const safeId = /^[a-zA-Z0-9_-]{1,64}$/.test(cleaned) ? cleaned : "main";
+    document.cookie = `ark_instance=${encodeURIComponent(safeId)}; path=/; SameSite=Lax`;
+}
+
+function resolveActiveInstanceId() {
+    if (typeof window !== "undefined" && window.App && typeof window.App.getInstanceId === "function") {
+        const fromApp = window.App.getInstanceId();
+        if (typeof fromApp === "string" && fromApp.trim()) return fromApp.trim();
+    }
+    if (typeof currentInstanceId === "string" && currentInstanceId.trim()) {
+        return currentInstanceId.trim();
+    }
+    if (typeof document !== "undefined") {
+        const shell = document.getElementById("app-shell");
+        const attr = shell ? shell.getAttribute("data-active-instance") : null;
+        if (attr && attr.trim()) return attr.trim();
+    }
+    return "main";
+}
+
+function isSameOriginUrl(rawUrl) {
+    if (rawUrl === undefined || rawUrl === null || rawUrl === "") return true;
+    const urlStr = typeof rawUrl === "string"
+        ? rawUrl
+        : (typeof rawUrl === "object" && typeof rawUrl.url === "string" ? rawUrl.url : String(rawUrl));
+    const trimmed = urlStr.trim();
+    if (!trimmed) return true;
+
+    const baseOrigin = (typeof window !== "undefined" && window.location && window.location.origin)
+        ? window.location.origin
+        : null;
+
+    if (!baseOrigin || baseOrigin === "null") {
+        return trimmed.startsWith("/") && !trimmed.startsWith("//");
+    }
+
+    try {
+        const parsed = new URL(trimmed, baseOrigin);
+        return parsed.origin === baseOrigin;
+    } catch (_) {
+        return false;
+    }
+}
+
+function buildHeadersWithInstance(headersInit, instanceId) {
+    if (typeof Headers !== "undefined") {
+        const headers = new Headers(headersInit || undefined);
+        if (!headers.has("X-Ark-Instance")) {
+            headers.set("X-Ark-Instance", instanceId);
+        }
+        return headers;
+    }
+    const result = {};
+    let hasInstance = false;
+    if (Array.isArray(headersInit)) {
+        for (const pair of headersInit) {
+            if (!Array.isArray(pair) || pair.length < 2) continue;
+            const k = String(pair[0]);
+            if (k.toLowerCase() === "x-ark-instance") hasInstance = true;
+            result[k] = pair[1];
+        }
+    } else if (headersInit && typeof headersInit === "object") {
+        for (const k of Object.keys(headersInit)) {
+            if (k.toLowerCase() === "x-ark-instance") hasInstance = true;
+            result[k] = headersInit[k];
+        }
+    }
+    if (!hasInstance) {
+        result["X-Ark-Instance"] = instanceId;
+    }
+    return result;
+}
+
+(function installInstanceHttpInterceptor() {
+    const root = typeof window !== "undefined" ? window : globalThis;
+    if (!root || root.__arkInstanceHttpWrapped) return;
+    root.__arkInstanceHttpWrapped = true;
+
+    syncInstanceCookie(currentInstanceId);
+
+    if (typeof root.fetch === "function") {
+        const originalFetch = root.fetch;
+        root.fetch = function wrappedArkFetch(input, init) {
+            const isRequestObj = Boolean(input && typeof input === "object" && typeof input.url === "string");
+            const targetUrl = isRequestObj ? input.url : input;
+            if (!isSameOriginUrl(targetUrl)) {
+                return originalFetch.call(this, input, init);
+            }
+
+            const instanceId = resolveActiveInstanceId();
+            const hasInitHeaders = Boolean(init && init.headers !== undefined);
+
+            if (isRequestObj && typeof Request !== "undefined" && input instanceof Request) {
+                if (hasInitHeaders) {
+                    const nextInit = Object.assign({}, init, {
+                        headers: buildHeadersWithInstance(init.headers, instanceId)
+                    });
+                    return originalFetch.call(this, input, nextInit);
+                }
+                const nextReq = new Request(input, {
+                    headers: buildHeadersWithInstance(input.headers, instanceId)
+                });
+                return originalFetch.call(this, nextReq, init);
+            }
+
+            const baseHeaders = hasInitHeaders
+                ? init.headers
+                : (isRequestObj ? input.headers : undefined);
+            const nextInit = Object.assign({}, init || {}, {
+                headers: buildHeadersWithInstance(baseHeaders, instanceId)
+            });
+            return originalFetch.call(this, input, nextInit);
+        };
+    }
+
+    if (typeof XMLHttpRequest !== "undefined" && XMLHttpRequest.prototype) {
+        const origOpen = XMLHttpRequest.prototype.open;
+        const origSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
+        const origSend = XMLHttpRequest.prototype.send;
+
+        XMLHttpRequest.prototype.open = function wrappedArkXhrOpen(method, url) {
+            this.__arkTargetUrl = url;
+            this.__arkHasInstanceHeader = false;
+            return origOpen.apply(this, arguments);
+        };
+
+        XMLHttpRequest.prototype.setRequestHeader = function wrappedArkXhrSetHeader(name, value) {
+            if (typeof name === "string" && name.toLowerCase() === "x-ark-instance") {
+                this.__arkHasInstanceHeader = true;
+            }
+            return origSetRequestHeader.apply(this, arguments);
+        };
+
+        XMLHttpRequest.prototype.send = function wrappedArkXhrSend() {
+            if (!this.__arkHasInstanceHeader && isSameOriginUrl(this.__arkTargetUrl)) {
+                origSetRequestHeader.call(this, "X-Ark-Instance", resolveActiveInstanceId());
+                this.__arkHasInstanceHeader = true;
+            }
+            return origSend.apply(this, arguments);
+        };
+    }
+})();
+
+// --- Lazy Tab Loading & SSR Hydration ---
+const _loadedTabsByInstance = new Map();
+
+function getLoadedTabSet(instanceId) {
+    const key = instanceId || currentInstanceId || "main";
+    if (!_loadedTabsByInstance.has(key)) {
+        _loadedTabsByInstance.set(key, new Set());
+    }
+    return _loadedTabsByInstance.get(key);
+}
+
+function isTabLoaded(tabId, instanceId) {
+    return getLoadedTabSet(instanceId).has(tabId);
+}
+
+function markTabLoaded(tabId, instanceId) {
+    getLoadedTabSet(instanceId).add(tabId);
+}
+
+function resetTabLoadCache(instanceId) {
+    if (instanceId) {
+        _loadedTabsByInstance.delete(instanceId);
+    } else {
+        _loadedTabsByInstance.clear();
+    }
+}
+
+function getActiveTabId() {
+    if (typeof document === "undefined") return "console";
+    const activePane = document.querySelector(".tab-pane.active");
+    if (activePane && activePane.id && activePane.id.startsWith("tab-")) {
+        return activePane.id.substring(4);
+    }
+    const shell = document.getElementById("app-shell");
+    const viewMode = shell ? shell.getAttribute("data-view-mode") : "hub";
+    return viewMode === "hub" ? "cluster" : "console";
+}
+
+function readSsrJson(elementId) {
+    if (typeof document === "undefined") return null;
+    const el = document.getElementById(elementId);
+    if (!el || !el.textContent) return null;
+    const raw = el.textContent.trim();
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw);
+    } catch (_) {
+        return null;
+    }
+}
+
+function hydrateFromSsrPayloads() {
+    const root = typeof window !== "undefined" ? window : globalThis;
+    const stats = readSsrJson("initial-stats-json");
+    const cfg = readSsrJson("initial-cfg-json");
+    const ctx = readSsrJson("initial-ark-ctx-json");
+    root.ArkInitialData = { stats, cfg, ctx };
+
+    if (typeof document === "undefined") return;
+    if (stats && typeof stats === "object") {
+        const setTxt = (id, val) => {
+            if (val === undefined || val === null || val === "") return;
+            const el = document.getElementById(id);
+            if (el) el.textContent = String(val);
+        };
+        if (stats.metrics && typeof stats.metrics === "object") {
+            if (stats.metrics.uptime_formatted) setTxt("top-server-uptime", stats.metrics.uptime_formatted);
+            if (stats.metrics.cpu_percent !== undefined) setTxt("top-server-cpu", `${stats.metrics.cpu_percent} %`);
+            if (stats.metrics.ark_ram_gb !== undefined) setTxt("top-server-ark-memory", `${stats.metrics.ark_ram_gb} GB`);
+            if (stats.metrics.disk_used_gb !== undefined && stats.metrics.disk_total_gb !== undefined) {
+                setTxt("top-server-disk", `${stats.metrics.disk_used_gb} / ${stats.metrics.disk_total_gb} GB`);
+            }
+        }
+        if (stats.session_name) setTxt("top-server-name", stats.session_name);
+        if (stats.world) setTxt("top-server-map", stats.world);
+        if (stats.server_port) setTxt("top-server-port", `${stats.server_port} (UDP)`);
+        if (stats.rcon_port) setTxt("top-server-rcon", `:${stats.rcon_port}`);
+    }
+}
 
 // Inicialización
 document.addEventListener("DOMContentLoaded", () => {
+    if (window.I18n && typeof window.I18n.init === "function") {
+        window.I18n.init();
+    }
+
     // Scroll horizontal con la rueda del ratón en la barra de pestañas
     const navTabsContainer = document.querySelector(".nav-tabs");
     if (navTabsContainer) {
@@ -33,28 +414,43 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     initTabs();
-    initWebSocket();
-    initMetricsPolling();
-    initChart();
-    loadPlayers();
-    loadBackups();
-    loadSettings();
-    loadTaskSettings();
-    loadClusterInstances();
-    loadClusterTributes();
-    loadMods();
-    loadActivityLogs();
-    initConsoleHistory();
-    if (typeof Files !== "undefined" && Files.init) {
-        Files.init();
-    }
+    hydrateFromSsrPayloads();
 
-    // Restaurar pestaña activa guardada
+    // Determinar vista inicial y pestaña activa visible
+    const shell = document.getElementById("app-shell");
+    const viewMode = shell ? shell.getAttribute("data-view-mode") : "hub";
     const hash = window.location.hash ? window.location.hash.substring(1) : "";
     const savedTab = hash || localStorage.getItem("ark_active_tab");
-    if (savedTab && savedTab !== "console" && document.getElementById(`tab-${savedTab}`)) {
-        switchTab(savedTab);
+    const initialTab = viewMode === "hub"
+        ? "cluster"
+        : ((savedTab && savedTab !== "console" && document.getElementById(`tab-${savedTab}`)) ? savedTab : "console");
+
+    if (viewMode === "server") {
+        if (window.ArkConsole && typeof window.ArkConsole.init === "function") {
+            window.ArkConsole.init();
+        } else if (typeof initWebSocket === "function") {
+            initWebSocket();
+            if (typeof initConsoleHistory === "function") initConsoleHistory();
+        }
+        if (window.ArkMetrics && typeof window.ArkMetrics.initPolling === "function") {
+            window.ArkMetrics.initPolling();
+        } else if (typeof initMetricsPolling === "function") {
+            initMetricsPolling();
+        }
+        if (initialTab === "metrics") {
+            if (window.ArkMetrics && typeof window.ArkMetrics.initChart === "function") {
+                window.ArkMetrics.initChart();
+            } else if (typeof initChart === "function") {
+                initChart();
+            }
+        }
     }
+
+    // Única llamada inicial a /api/cluster/instances (delegada a ArkHub si está disponible)
+    loadClusterInstances();
+
+    // Activar pestaña visible y cargar SOLO sus datos (el resto se carga en switchTab)
+    switchTab(initialTab);
 });
 
 // --- Pestañas ---
@@ -62,65 +458,141 @@ function initTabs() {
     const navItems = document.querySelectorAll(".nav-btn, .nav-item");
     navItems.forEach(item => {
         item.addEventListener("click", (e) => {
-            e.preventDefault();
             const tabId = item.getAttribute("data-tab");
+            if (!tabId) return;
+            e.preventDefault();
             switchTab(tabId);
         });
     });
 }
 
-function switchTab(tabId) {
-    document.querySelectorAll(".nav-btn, .nav-item").forEach(el => el.classList.remove("active"));
-    document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
-
-    const navLink = document.querySelector(`.nav-btn[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
-    const targetPane = document.getElementById(`tab-${tabId}`);
-
-    if (navLink) navLink.classList.add("active");
-    if (targetPane) targetPane.classList.add("active");
-
-    localStorage.setItem("ark_active_tab", tabId);
-    if (window.history.replaceState) {
-        window.history.replaceState(null, null, `#${tabId}`);
-    }
+function loadTabData(tabId, options) {
+    if (!tabId) return;
+    const opts = options || {};
+    const force = Boolean(opts.force);
+    const shouldLoad = force || !isTabLoaded(tabId, currentInstanceId);
 
     if (tabId === "metrics") {
-        if (!metricsChart) {
-            initChart();
+        if (window.ArkMetrics) {
+            if (typeof window.ArkMetrics.getChart === "function" && !window.ArkMetrics.getChart()) {
+                if (typeof window.ArkMetrics.initChart === "function") window.ArkMetrics.initChart();
+            } else if (typeof window.ArkMetrics.resize === "function") {
+                window.ArkMetrics.resize();
+            }
+            if (shouldLoad && typeof window.ArkMetrics.fetchOnce === "function") {
+                markTabLoaded(tabId, currentInstanceId);
+                window.ArkMetrics.fetchOnce();
+            }
         } else {
-            metricsChart.resize();
+            if (typeof initChart === "function") initChart();
+            if (shouldLoad && typeof fetchMetricsOnce === "function") {
+                markTabLoaded(tabId, currentInstanceId);
+                fetchMetricsOnce();
+            }
         }
-        fetchMetricsOnce();
     }
 
-    if (tabId === "players") {
-        loadPlayers();
+    if (tabId === "players" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkPlayers && typeof window.ArkPlayers.loadPlayers === "function") {
+            window.ArkPlayers.loadPlayers();
+        } else if (typeof loadPlayers === "function") {
+            loadPlayers();
+        }
     }
 
-    if (tabId === "tasks") {
-        loadTaskSettings();
+    if (tabId === "tasks" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkTasks && typeof window.ArkTasks.loadTaskSettings === "function") {
+            window.ArkTasks.loadTaskSettings();
+        } else if (typeof loadTaskSettings === "function") {
+            loadTaskSettings();
+        }
     }
 
-    if (tabId === "webhooks") {
-        loadWebhookSettings();
+    if (tabId === "backups" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkBackups && typeof window.ArkBackups.loadBackups === "function") {
+            window.ArkBackups.loadBackups();
+        } else if (typeof loadBackups === "function") {
+            loadBackups();
+        }
+    }
+
+    if (tabId === "webhooks" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkWebhooks && typeof window.ArkWebhooks.loadWebhookSettings === "function") {
+            window.ArkWebhooks.loadWebhookSettings();
+        } else if (typeof loadWebhookSettings === "function") {
+            loadWebhookSettings();
+        }
     }
 
     if (tabId === "cluster") {
-        loadClusterInstances();
-        loadClusterTributes();
+        if (force || !isTabLoaded("cluster:instances", currentInstanceId)) {
+            loadClusterInstances();
+        }
+        if (force || !isTabLoaded("cluster:tributes", currentInstanceId)) {
+            markTabLoaded("cluster:tributes", currentInstanceId);
+            loadClusterTributes();
+        }
     }
 
-    if (tabId === "mods") {
-        loadMods();
+    if (tabId === "mods" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkMods && typeof window.ArkMods.loadMods === "function") {
+            window.ArkMods.loadMods();
+        } else if (typeof loadMods === "function") {
+            loadMods();
+        }
     }
 
-    if (tabId === "console") {
+    if (tabId === "console" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
         loadActivityLogs();
+    }
+
+    if (tabId === "logs" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkLogs && typeof window.ArkLogs.loadLogs === "function") {
+            window.ArkLogs.loadLogs();
+        }
+    }
+
+    if (tabId === "users" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        window.ArkUsers && typeof window.ArkUsers.loadUsersTab === "function" && window.ArkUsers.loadUsersTab();
+    }
+
+    if (tabId === "notifications" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        window.ArkNotifications && typeof window.ArkNotifications.load === "function" && window.ArkNotifications.load();
+    }
+
+    if (window.ArkMonitor) {
+        if (tabId === "monitor" && typeof window.ArkMonitor.start === "function") {
+            window.ArkMonitor.start();
+        } else if (typeof window.ArkMonitor.stop === "function") {
+            window.ArkMonitor.stop();
+        }
+    }
+
+    if (tabId === "settings" && shouldLoad) {
+        markTabLoaded(tabId, currentInstanceId);
+        if (window.ArkSettings && typeof window.ArkSettings.loadSettings === "function") {
+            window.ArkSettings.loadSettings();
+        } else if (typeof loadSettings === "function") {
+            loadSettings();
+        }
     }
 
     if (tabId === "files") {
         if (typeof Files !== "undefined") {
-            Files.loadDirectory(Files.currentPath || "");
+            if (typeof Files.init === "function") Files.init();
+            if (shouldLoad) {
+                markTabLoaded(tabId, currentInstanceId);
+                Files.loadDirectory(Files.currentPath || "");
+            }
         }
     } else {
         if (typeof Files !== "undefined" && Files.hideContextMenu) {
@@ -129,165 +601,29 @@ function switchTab(tabId) {
     }
 }
 
-// --- WebSocket de Consola ---
-function initWebSocket() {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const instParam = encodeURIComponent(currentInstanceId || "main");
-    const wsUrl = `${protocol}//${window.location.host}/ws/console?instance=${instParam}`;
-    const consoleOutput = document.getElementById("console-output");
+function switchTab(tabId, options) {
+    if (!tabId) return;
+    const targetPane = document.getElementById(`tab-${tabId}`);
+    if (!targetPane) return;
 
-    ws = new WebSocket(wsUrl);
+    document.querySelectorAll(".nav-btn, .nav-item").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
 
-    ws.onmessage = (event) => {
-        if (!consoleOutput) return;
-        const line = document.createElement("div");
-        line.textContent = event.data;
-        consoleOutput.appendChild(line);
+    const navLink = document.querySelector(`.nav-btn[data-tab="${tabId}"], .nav-item[data-tab="${tabId}"]`);
 
-        // Optimización: Limitar el DOM a un máximo de 1.000 líneas visibles
-        while (consoleOutput.children.length > 1000) {
-            consoleOutput.removeChild(consoleOutput.firstChild);
-        }
+    if (navLink) navLink.classList.add("active");
+    if (tabId === "cluster") {
+        const hubServersBtn = document.getElementById("hub-nav-servers");
+        if (hubServersBtn) hubServersBtn.classList.add("active");
+    }
+    targetPane.classList.add("active");
 
-        if (isAutoScroll) {
-            consoleOutput.scrollTop = consoleOutput.scrollHeight;
-        }
-    };
-
-    if (consoleOutput && !consoleOutput.dataset.scrollBound) {
-        consoleOutput.dataset.scrollBound = "true";
-        consoleOutput.addEventListener("scroll", () => {
-            const distanceFromBottom = consoleOutput.scrollHeight - consoleOutput.scrollTop - consoleOutput.clientHeight;
-            const btn = document.getElementById("btn-autoscroll");
-            const text = document.getElementById("autoscroll-text");
-            if (distanceFromBottom > 40) {
-                isAutoScroll = false;
-                if (btn) {
-                    btn.style.borderColor = "#d29922";
-                    btn.style.color = "#e3b341";
-                }
-                if (text) text.textContent = "Auto-scroll: PAUSADO";
-            } else {
-                isAutoScroll = true;
-                if (btn) {
-                    btn.style.borderColor = "#238636";
-                    btn.style.color = "#3fb950";
-                }
-                if (text) text.textContent = "Auto-scroll: ON";
-            }
-        });
+    localStorage.setItem("ark_active_tab", tabId);
+    if (window.history.replaceState) {
+        window.history.replaceState(null, null, `#${tabId}`);
     }
 
-    ws.onclose = () => {
-        setTimeout(initWebSocket, 3000);
-    };
-}
-
-function sendQuickRcon(cmd) {
-    const input = document.getElementById("console-input");
-    if (input) {
-        input.value = cmd;
-        sendConsoleCommand();
-    }
-}
-
-function toggleAutoScroll() {
-    const consoleOutput = document.getElementById("console-output");
-    isAutoScroll = !isAutoScroll;
-    const btn = document.getElementById("btn-autoscroll");
-    const text = document.getElementById("autoscroll-text");
-    if (isAutoScroll) {
-        if (btn) {
-            btn.style.borderColor = "#238636";
-            btn.style.color = "#3fb950";
-        }
-        if (text) text.textContent = "Auto-scroll: ON";
-        if (consoleOutput) consoleOutput.scrollTop = consoleOutput.scrollHeight;
-    } else {
-        if (btn) {
-            btn.style.borderColor = "#d29922";
-            btn.style.color = "#e3b341";
-        }
-        if (text) text.textContent = "Auto-scroll: PAUSADO";
-    }
-}
-
-function initConsoleHistory() {
-    const input = document.getElementById("console-input");
-    if (!input || input.dataset.historyBound) return;
-    input.dataset.historyBound = "true";
-
-    input.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowUp") {
-            if (commandHistory.length === 0) return;
-            e.preventDefault();
-            if (cmdHistoryIndex === -1) {
-                cmdDraft = input.value;
-            }
-            if (cmdHistoryIndex < commandHistory.length - 1) {
-                cmdHistoryIndex++;
-                input.value = commandHistory[commandHistory.length - 1 - cmdHistoryIndex];
-                input.setSelectionRange(input.value.length, input.value.length);
-            }
-        } else if (e.key === "ArrowDown") {
-            if (cmdHistoryIndex > 0) {
-                e.preventDefault();
-                cmdHistoryIndex--;
-                input.value = commandHistory[commandHistory.length - 1 - cmdHistoryIndex];
-                input.setSelectionRange(input.value.length, input.value.length);
-            } else if (cmdHistoryIndex === 0) {
-                e.preventDefault();
-                cmdHistoryIndex = -1;
-                input.value = cmdDraft;
-            }
-        }
-    });
-}
-
-async function copySteamConnectLink() {
-    try {
-        const res = await fetch("/api/settings");
-        const data = await res.json();
-        const qPort = data.query_port || "27015";
-        const host = window.location.hostname || "127.0.0.1";
-        const link = `steam://connect/${host}:${qPort}`;
-        await navigator.clipboard.writeText(link);
-        showToast(`¡Enlace copiado! (${link})`, "success");
-    } catch (e) {
-        const host = window.location.hostname || "127.0.0.1";
-        const link = `steam://connect/${host}:27015`;
-        await navigator.clipboard.writeText(link);
-        showToast(`¡Enlace copiado! (${link})`, "success");
-    }
-}
-
-function sendConsoleCommand() {
-    const input = document.getElementById("console-input");
-    if (!input || !input.value.trim()) return;
-    const cmd = input.value.trim();
-
-    // Guardar comando en historial
-    if (commandHistory.length === 0 || commandHistory[commandHistory.length - 1] !== cmd) {
-        commandHistory.push(cmd);
-        if (commandHistory.length > 50) commandHistory.shift();
-        localStorage.setItem("ark_cmd_history", JSON.stringify(commandHistory));
-    }
-    cmdHistoryIndex = -1;
-    cmdDraft = "";
-
-    if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(cmd);
-    } else {
-        const url = (currentInstanceId && currentInstanceId !== "main")
-            ? `/api/cluster/instances/${currentInstanceId}/command`
-            : "/api/server/command";
-        fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ command: cmd })
-        });
-    }
-    input.value = "";
+    loadTabData(tabId, options);
 }
 
 // --- Controles de Servidor ---
@@ -410,777 +746,44 @@ async function triggerBroadcast() {
     }
 }
 
-// --- Métricas y Gráfico ---
-function initChart() {
-    const ctx = document.getElementById("metrics-chart");
-    if (!ctx) return;
-
-    metricsChart = new Chart(ctx, {
-        type: "line",
-        data: {
-            labels: [],
-            datasets: [
-                {
-                    label: "CPU (%)",
-                    borderColor: "#10b981",
-                    backgroundColor: "rgba(16, 185, 129, 0.1)",
-                    data: [],
-                    tension: 0.3,
-                    fill: true,
-                    pointRadius: 2,
-                    pointHoverRadius: 4
-                },
-                {
-                    label: "RAM Servidor (GB)",
-                    borderColor: "#06b6d4",
-                    backgroundColor: "rgba(6, 182, 212, 0.1)",
-                    data: [],
-                    tension: 0.3,
-                    fill: true,
-                    pointRadius: 2,
-                    pointHoverRadius: 4
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: { beginAtZero: true, grid: { color: "rgba(255,255,255,0.05)" } },
-                x: { grid: { display: false } }
-            },
-            plugins: {
-                legend: { labels: { color: "#94a3b8" } }
-            }
-        }
-    });
-}
-
-let metricsPollTimer = null;
-
-async function fetchMetricsOnce() {
-    try {
-        const res = await fetch("/api/metrics");
-        const data = await res.json();
-        const curr = data.current;
-        const isOffline = curr.status === "OFFLINE";
-
-        // Actualizar Tarjetas de Métricas
-        if (document.getElementById("val-cpu")) document.getElementById("val-cpu").textContent = `${curr.cpu_percent}%`;
-        if (document.getElementById("val-ram")) document.getElementById("val-ram").textContent = `${curr.ram_used_gb} / ${curr.ram_total_gb} GB`;
-        if (document.getElementById("val-ark-ram")) document.getElementById("val-ark-ram").textContent = `${curr.ark_ram_gb} GB`;
-        if (document.getElementById("val-disk")) document.getElementById("val-disk").textContent = `${curr.disk_used_gb} / ${curr.disk_total_gb} GB`;
-        const valDiskPct = document.getElementById("val-disk-pct");
-        if (valDiskPct && curr.disk_percent !== undefined) {
-            valDiskPct.textContent = `${curr.disk_percent}%`;
-        }
-        const valRamPct = document.getElementById("val-ram-pct");
-        if (valRamPct && curr.ram_percent !== undefined) {
-            valRamPct.textContent = `${curr.ram_percent}%`;
-        }
-
-        // Actualizar Tarjeta de Supervivientes en Métricas
-        const metricPlayers = document.getElementById("val-players-metric");
-        if (metricPlayers) {
-            const pOnline = curr.players_online !== undefined ? curr.players_online : 0;
-            const pMax = curr.max_players || 20;
-            metricPlayers.textContent = `${pOnline} / ${pMax}`;
-        }
-
-        // Actualizar Banner Superior
-        const topStatus = document.getElementById("top-server-status");
-        if (topStatus) {
-            topStatus.textContent = curr.status;
-            topStatus.className = `overview-val status-text-inline ${curr.status.toLowerCase()}`;
-        }
-        const topUptime = document.getElementById("top-server-uptime");
-        if (topUptime) topUptime.textContent = curr.uptime_formatted;
-        const topCpu = document.getElementById("top-server-cpu");
-        if (topCpu) topCpu.textContent = `${isOffline ? 0.0 : curr.cpu_percent} %`;
-        const topArkMem = document.getElementById("top-server-ark-memory");
-        if (topArkMem) topArkMem.textContent = `${curr.ark_ram_gb} GB`;
-        const topDisk = document.getElementById("top-server-disk");
-        if (topDisk) topDisk.textContent = `${curr.disk_used_gb} / ${curr.disk_total_gb} GB`;
-        const topPlayers = document.getElementById("top-server-players");
-        if (topPlayers) {
-            const pOnline = curr.players_online !== undefined ? curr.players_online : 0;
-            const pMax = curr.max_players || 20;
-            topPlayers.textContent = `${pOnline} / ${pMax}`;
-        }
-
-        // Header Status Pill
-        const statusPill = document.getElementById("status-pill");
-        if (statusPill) statusPill.className = `status-pill ${curr.status.toLowerCase()}`;
-        const statusText = document.getElementById("status-text");
-        if (statusText) statusText.textContent = curr.status;
-
-        // Stat Boxes de Consola
-        const cpuValToDisplay = isOffline ? 0.0 : curr.cpu_percent;
-        const statCpuVal = document.getElementById("stat-cpu-val");
-        if (statCpuVal) statCpuVal.textContent = `${cpuValToDisplay}%`;
-        const statCpuBar = document.getElementById("stat-cpu-bar");
-        if (statCpuBar) statCpuBar.style.width = `${Math.min(cpuValToDisplay, 100)}%`;
-        const statCpuSub = document.getElementById("stat-cpu-subtext");
-        if (statCpuSub) {
-            statCpuSub.textContent = isOffline
-                ? "Servidor inactivo (0.0%)"
-                : `Carga Servidor ARK (Host: ${curr.host_cpu_percent || 0}%)`;
-        }
-        const valCpuSub = document.getElementById("val-cpu-subtext");
-        if (valCpuSub) {
-            valCpuSub.textContent = isOffline
-                ? "Servidor inactivo (0.0%)"
-                : `Carga Servidor ARK (Host: ${curr.host_cpu_percent || 0}%)`;
-        }
-
-        const statMemVal = document.getElementById("stat-mem-val");
-        if (statMemVal) statMemVal.textContent = `${curr.ark_ram_gb} GB`;
-        const statMemBar = document.getElementById("stat-mem-bar");
-        if (statMemBar) statMemBar.style.width = `${curr.ram_percent}%`;
-
-        const statDiskVal = document.getElementById("stat-disk-val");
-        if (statDiskVal) statDiskVal.textContent = `${curr.disk_used_gb} / ${curr.disk_total_gb} GB`;
-        const statDiskBar = document.getElementById("stat-disk-bar");
-        if (statDiskBar) statDiskBar.style.width = `${curr.disk_percent}%`;
-
-        // Actualizar Gráfico
-        if (metricsChart && data.history) {
-            metricsChart.data.labels = data.history.map(h => h.timestamp);
-            metricsChart.data.datasets[0].data = data.history.map(h => h.cpu_percent);
-            metricsChart.data.datasets[1].data = data.history.map(h => h.ark_ram_gb);
-            metricsChart.update("none");
-        }
-    } catch (e) {}
-}
-
-function scheduleNextMetricsPoll() {
-    clearTimeout(metricsPollTimer);
-    // Page Visibility API: 2.5s activa, 10s en segundo plano o minimizada
-    const delay = document.hidden ? 10000 : 2500;
-    metricsPollTimer = setTimeout(async () => {
-        await fetchMetricsOnce();
-        scheduleNextMetricsPoll();
-    }, delay);
-}
-
-function initMetricsPolling() {
-    fetchMetricsOnce();
-    scheduleNextMetricsPoll();
-
-    // Reaccionar inmediatamente cuando la pestaña vuelve a ser visible
-    document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
-            fetchMetricsOnce();
-            scheduleNextMetricsPoll();
-        }
-    });
-}
-
-// --- Jugadores & Moderación (Dockraft Enhanced) ---
-let playersCache = { online: [], history: [] };
-let activePlayerTab = "online";
-let playerSearchQuery = "";
-
-// Paleta de gradientes atractivos para avatares de supervivientes
-const AVATAR_GRADIENTS = [
-    "linear-gradient(135deg, #4f46e5, #06b6d4)",
-    "linear-gradient(135deg, #10b981, #059669)",
-    "linear-gradient(135deg, #f59e0b, #d97706)",
-    "linear-gradient(135deg, #ec4899, #8b5cf6)",
-    "linear-gradient(135deg, #3b82f6, #1d4ed8)",
-    "linear-gradient(135deg, #8b5cf6, #6366f1)"
-];
-
-function getAvatarGradient(name) {
-    let hash = 0;
-    for (let i = 0; i < (name || "").length; i++) {
-        hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const idx = Math.abs(hash) % AVATAR_GRADIENTS.length;
-    return AVATAR_GRADIENTS[idx];
-}
-
-async function loadPlayers() {
-    try {
-        const res = await fetch("/api/players");
-        const data = await res.json();
-        playersCache = {
-            online: data.online || [],
-            history: data.history || []
-        };
-
-        // 1. Actualizar métricas del banner superior de jugadores
-        const statOnline = document.getElementById("players-online-stat");
-        if (statOnline) {
-            const maxP = (metricsChart && metricsChart.data && metricsChart.data.max_players) || 20;
-            statOnline.textContent = `${playersCache.online.length}`;
-        }
-        const statHist = document.getElementById("players-history-stat");
-        if (statHist) statHist.textContent = playersCache.history.length;
-
-        const bannedCount = playersCache.history.filter(p => p.banned).length;
-        const statBanned = document.getElementById("players-banned-stat");
-        if (statBanned) statBanned.textContent = bannedCount;
-
-        // 2. Actualizar contadores en selector segmentado
-        const countOnline = document.getElementById("count-tab-online");
-        if (countOnline) countOnline.textContent = playersCache.online.length;
-        const countHist = document.getElementById("count-tab-history");
-        if (countHist) countHist.textContent = playersCache.history.length;
-
-        renderPlayersList();
-    } catch (e) {
-        console.error("Error cargando jugadores:", e);
-    }
-}
-
-function switchPlayerTab(tab) {
-    activePlayerTab = tab;
-    document.querySelectorAll(".player-seg-btn").forEach(btn => btn.classList.remove("active"));
-    const activeBtn = document.getElementById(`btn-tab-players-${tab}`);
-    if (activeBtn) activeBtn.classList.add("active");
-    renderPlayersList();
-}
-
-function filterPlayers(query) {
-    playerSearchQuery = (query || "").toLowerCase().trim();
-    renderPlayersList();
-}
-
-function renderPlayersList() {
-    const tbody = document.getElementById("players-table-body");
-    if (!tbody) return;
-
-    let list = [];
-    if (activePlayerTab === "online") {
-        list = playersCache.online.map(p => ({
-            name: p.name,
-            steam_id: p.steam_id,
-            is_online: true,
-            banned: false,
-            last_seen: p.last_seen || "En juego ahora"
-        }));
-    } else {
-        // En historial, cruzar con online para marcar los que estén activos
-        const onlineSteamIds = new Set(playersCache.online.map(p => p.steam_id));
-        list = playersCache.history.map(p => ({
-            name: p.name,
-            steam_id: p.steam_id,
-            is_online: onlineSteamIds.has(p.steam_id),
-            banned: !!p.banned,
-            last_seen: p.last_seen || p.first_seen || "-"
-        }));
-    }
-
-    if (playerSearchQuery) {
-        list = list.filter(p =>
-            p.name.toLowerCase().includes(playerSearchQuery) ||
-            p.steam_id.toLowerCase().includes(playerSearchQuery)
-        );
-    }
-
-    tbody.innerHTML = "";
-
-    if (list.length === 0) {
-        const emptyMsg = playerSearchQuery
-            ? `No se encontraron supervivientes que coincidan con "${escapeHtml(playerSearchQuery)}".`
-            : (activePlayerTab === "online"
-                ? "No hay supervivientes conectados actualmente en este servidor."
-                : "No hay historial registrado de supervivientes.");
-
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="5" style="text-align: center; color: var(--text-dim); padding: 40px 20px;">
-                    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
-                        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#484f58" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-                        <span style="font-size: 0.88rem; color: #8b949e;">${emptyMsg}</span>
-                    </div>
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    list.forEach(p => {
-        const tr = document.createElement("tr");
-        const initial = (p.name || "?").charAt(0).toUpperCase();
-        const gradient = getAvatarGradient(p.name);
-        const hasValidSteamId = p.steam_id && p.steam_id !== "N/A" && p.steam_id !== "Desconocido";
-
-        let statusBadge = "";
-        if (p.banned) {
-            statusBadge = `<span class="status-pill offline" style="font-size: 0.72rem; padding: 2px 8px; border-color: #f85149; color: #ff7b72;">🔴 Baneado</span>`;
-        } else if (p.is_online) {
-            statusBadge = `<span class="status-pill running" style="font-size: 0.72rem; padding: 2px 8px;">🟢 En línea</span>`;
-        } else {
-            statusBadge = `<span class="status-pill offline" style="font-size: 0.72rem; padding: 2px 8px; color: #8b949e;">⚪ Desconectado</span>`;
-        }
-
-        tr.innerHTML = `
-            <td>
-                <div class="player-info-cell">
-                    <div class="player-avatar-badge" style="background: ${gradient};">
-                        ${escapeHtml(initial)}
-                    </div>
-                    <div>
-                        <div class="player-name-text">
-                            <span>${escapeHtml(p.name)}</span>
-                            ${p.is_online ? '<span style="width: 6px; height: 6px; border-radius: 50%; background: #3fb950; display: inline-block;" title="Actualmente jugando"></span>' : ''}
-                        </div>
-                        ${hasValidSteamId ? `
-                            <a href="https://steamcommunity.com/profiles/${escapeHtml(p.steam_id)}" target="_blank" rel="noopener noreferrer" class="player-steam-link" title="Ver perfil público en Steam">
-                                <span>Perfil de Steam</span>
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                            </a>
-                        ` : '<span style="font-size: 0.72rem; color: var(--text-dim);">Consulta local</span>'}
-                    </div>
-                </div>
-            </td>
-            <td>
-                <div class="steam-id-pill">
-                    <span>${escapeHtml(p.steam_id)}</span>
-                    ${hasValidSteamId ? `
-                        <button type="button" class="btn-copy-steam" onclick="copySteamId('${escapeHtml(p.steam_id)}')" title="Copiar SteamID al portapapeles">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        </button>
-                    ` : ''}
-                </div>
-            </td>
-            <td>
-                <div style="font-size: 0.8rem; color: #8b949e; display: flex; align-items: center; gap: 5px;">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>${escapeHtml(p.last_seen)}</span>
-                </div>
-            </td>
-            <td>${statusBadge}</td>
-            <td style="text-align: right;">
-                <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
-                    ${p.is_online && hasValidSteamId ? `
-                        <button class="btn btn-outline" style="padding: 4px 10px; font-size: 0.76rem; border-color: #58a6ff; color: #79c0ff;" onclick="messagePlayer('${escapeHtml(p.steam_id)}', '${escapeHtml(p.name)}')">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                            <span>Mensaje</span>
-                        </button>
-                    ` : ''}
-                    ${p.is_online && hasValidSteamId ? `
-                        <button class="btn btn-danger" style="padding: 4px 10px; font-size: 0.76rem;" onclick="kickPlayer('${escapeHtml(p.steam_id)}', '${escapeHtml(p.name)}')">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-                            <span>Expulsar</span>
-                        </button>
-                    ` : ''}
-                    ${!p.banned && hasValidSteamId ? `
-                        <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.76rem;" onclick="banPlayer('${escapeHtml(p.steam_id)}', '${escapeHtml(p.name)}')">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            <span>Banear</span>
-                        </button>
-                    ` : ''}
-                    ${p.banned && hasValidSteamId ? `
-                        <button class="btn btn-success" style="padding: 4px 10px; font-size: 0.76rem;" onclick="unbanPlayer('${escapeHtml(p.steam_id)}', '${escapeHtml(p.name)}')">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-                            <span>Desbanear</span>
-                        </button>
-                    ` : ''}
-                </div>
-            </td>
-        `;
-        tbody.appendChild(tr);
-    });
-}
-
-function copySteamId(steamId) {
-    if (!steamId) return;
-    navigator.clipboard.writeText(steamId).then(() => {
-        showToast(`SteamID ${steamId} copiado al portapapeles.`, "success");
-    }).catch(() => {
-        showToast(`SteamID: ${steamId}`, "info");
-    });
-}
-
-async function messagePlayer(steamId, name) {
-    const msg = await App.prompt({
-        title: `Mensaje a ${name}`,
-        message: `Escribe el mensaje privado in-game que se enviará en vivo a este jugador:`,
-        placeholder: "ej: Hola, por favor mueve tu base del obelisco...",
-        confirmText: "Enviar Mensaje"
-    });
-    if (!msg || !msg.trim()) return;
-
-    try {
-        const res = await fetch("/api/players/message", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ steam_id: steamId, message: msg.trim() })
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast(`Mensaje enviado a ${name}.`, "success");
-        } else {
-            showToast("Error enviando mensaje privado.", "error");
-        }
-    } catch (e) {
-        showToast("Error de conexión al enviar mensaje.", "error");
-    }
-}
-
-async function kickPlayer(steamId, name) {
-    const ok = await App.confirm({
-        title: "Expulsar Superviviente",
-        message: `¿Expulsar del servidor al superviviente "${name}" (SteamID: ${steamId})?`,
-        confirmText: "Expulsar",
-        danger: true
-    });
-    if (!ok) return;
-    try {
-        await fetch("/api/players/kick", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ steam_id: steamId })
-        });
-        showToast(`Superviviente ${name} expulsado.`, "info");
-        loadPlayers();
-    } catch (e) {
-        showToast("Error al expulsar superviviente.", "error");
-    }
-}
-
-async function banPlayer(steamId, name) {
-    const ok = await App.confirm({
-        title: "Banear Superviviente",
-        message: `¿Banear permanentemente del servidor al superviviente "${name}" (SteamID: ${steamId})?`,
-        confirmText: "Banear",
-        danger: true
-    });
-    if (!ok) return;
-    try {
-        await fetch("/api/players/ban", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ steam_id: steamId })
-        });
-        showToast(`Superviviente ${name} baneado.`, "error");
-        loadPlayers();
-    } catch (e) {
-        showToast("Error al banear superviviente.", "error");
-    }
-}
-
-async function unbanPlayer(steamId, name) {
-    const ok = await App.confirm({
-        title: "Desbanear Superviviente",
-        message: `¿Remover la sanción y permitir que "${name}" (SteamID: ${steamId}) vuelva a ingresar al servidor?`,
-        confirmText: "Desbanear"
-    });
-    if (!ok) return;
-    try {
-        await fetch("/api/players/unban", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ steam_id: steamId })
-        });
-        showToast(`Sanción removida para ${name}.`, "success");
-        loadPlayers();
-    } catch (e) {
-        showToast("Error al desbanear superviviente.", "error");
-    }
-}
-
-// --- Backups ---
-async function loadBackups() {
-    try {
-        const res = await fetch("/api/backups");
-        const data = await res.json();
-        const tbody = document.getElementById("backups-table-body");
-        if (!tbody) return;
-        tbody.innerHTML = "";
-
-        if (data.backups.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color: var(--text-dim);">No existen copias de seguridad aún.</td></tr>`;
-            return;
-        }
-
-        data.backups.forEach(b => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td><strong>${escapeHtml(b.filename)}</strong></td>
-                <td>${b.size_mb} MB</td>
-                <td>${b.created_at}</td>
-                <td>
-                    <div style="display: inline-flex; align-items: center; gap: 6px;">
-                        <a href="/api/backups/download/${encodeURIComponent(b.filename)}" class="btn btn-outline" title="Descargar copia de seguridad" download style="padding: 4px 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; color: #58a6ff; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08); text-decoration: none; border-radius: 6px;">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        </a>
-                        <button class="btn btn-warning" style="padding: 4px 10px; font-size: 11px;" onclick="restoreBackup('${escapeHtml(b.filename)}')">Restaurar</button>
-                        <button class="btn btn-danger" style="padding: 4px 10px; font-size: 11px;" onclick="deleteBackup('${escapeHtml(b.filename)}')">Eliminar</button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    } catch (e) {}
-}
-
-async function createBackupNow() {
-    const name = await App.prompt({
-        title: "Crear Copia de Seguridad",
-        message: "Nombre descriptivo para identificar este respaldo (opcional):",
-        placeholder: "ej: antes_del_boss",
-        confirmText: "Crear Copia"
-    });
-    if (name === null) return;
-    showToast("Comprimiendo mundo guardado...", "info");
-    const res = await fetch("/api/backups/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name || null })
-    });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Copia de seguridad generada con éxito.", "success");
-        loadBackups();
-    } else {
-        showToast(`Error creando backup: ${data.error}`, "error");
-    }
-}
-
-async function restoreBackup(filename) {
-    const ok = await App.confirm({
-        title: "Restaurar Copia de Seguridad",
-        message: `¿Restaurar '${filename}'?\n\nLos datos actuales del mundo serán reemplazados (se creará una salvaguarda automática antes) y el servidor se reiniciará.`,
-        confirmText: "Restaurar Respaldo",
-        danger: true
-    });
-    if (!ok) return;
-    showToast("Restaurando copia...", "info");
-    const res = await fetch("/api/backups/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: filename })
-    });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Mundo restaurado con éxito.", "success");
-    } else {
-        showToast(`Error al restaurar: ${data.error}`, "error");
-    }
-}
-
-async function deleteBackup(filename) {
-    const ok = await App.confirm({
-        title: "Eliminar Copia de Seguridad",
-        message: `¿Estás seguro de eliminar permanentemente la copia '${filename}'?`,
-        confirmText: "Eliminar",
-        danger: true
-    });
-    if (!ok) return;
-    await fetch("/api/backups/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: filename })
-    });
-    showToast("Copia eliminada.", "info");
-    loadBackups();
-}
-
-// --- Configuraciones ---
-async function loadSettings() {
-    try {
-        const res = await fetch("/api/settings");
-        const s = await res.json();
-        
-        // Servidor
-        if (document.getElementById("cfg-session-name")) {
-            document.getElementById("cfg-session-name").value = (s.server && s.server.session_name) || "";
-            if (document.getElementById("cfg-world")) document.getElementById("cfg-world").value = (s.server && s.server.world) || "TheIsland";
-            document.getElementById("cfg-server-pass").value = (s.server && s.server.server_password) || "";
-            document.getElementById("cfg-admin-pass").value = (s.server && s.server.admin_password) || "";
-            document.getElementById("cfg-max-players").value = (s.server && s.server.max_players) || "20";
-            if (document.getElementById("cfg-cluster-id")) document.getElementById("cfg-cluster-id").value = (s.server && s.server.cluster_id) || "";
-            if (document.getElementById("cfg-mods")) document.getElementById("cfg-mods").value = (s.server && s.server.mod_ids) || "";
-            if (document.getElementById("cfg-additional-args")) document.getElementById("cfg-additional-args").value = (s.server && s.server.additional_args) || "";
-            if (document.getElementById("cfg-battleeye")) document.getElementById("cfg-battleeye").value = String(!!(s.server && s.server.battleeye));
-            if (document.getElementById("cfg-update-on-start")) document.getElementById("cfg-update-on-start").value = String(s.server && s.server.update_on_start !== false);
-            if (document.getElementById("cfg-autostart-server")) document.getElementById("cfg-autostart-server").value = String(s.server && s.server.autostart_server !== false);
-        }
-
-        // Multiplicadores
-        if (document.getElementById("cfg-xp")) {
-            document.getElementById("cfg-xp").value = (s.multipliers && s.multipliers.xp) || "1.0";
-            document.getElementById("cfg-taming").value = (s.multipliers && s.multipliers.taming) || "1.0";
-            document.getElementById("cfg-harvest").value = (s.multipliers && s.multipliers.harvest) || "1.0";
-            if (document.getElementById("cfg-mating")) document.getElementById("cfg-mating").value = (s.multipliers && s.multipliers.mating) || "1.0";
-            document.getElementById("cfg-hatch").value = (s.multipliers && s.multipliers.hatch) || "1.0";
-            document.getElementById("cfg-mature").value = (s.multipliers && s.multipliers.mature) || "1.0";
-            if (document.getElementById("cfg-crafting")) document.getElementById("cfg-crafting").value = (s.multipliers && s.multipliers.crafting) || "1.0";
-            if (document.getElementById("cfg-day-cycle")) document.getElementById("cfg-day-cycle").value = (s.multipliers && s.multipliers.day_cycle) || "1.0";
-            if (document.getElementById("cfg-day-time")) document.getElementById("cfg-day-time").value = (s.multipliers && s.multipliers.day_time) || "1.0";
-            if (document.getElementById("cfg-night-time")) document.getElementById("cfg-night-time").value = (s.multipliers && s.multipliers.night_time) || "1.0";
-        }
-
-        // Reglas
-        if (document.getElementById("cfg-mode")) {
-            document.getElementById("cfg-mode").value = (s.rules && s.rules.pve_mode) ? "pve" : "pvp";
-        }
-        if (document.getElementById("cfg-show-map-player")) {
-            document.getElementById("cfg-show-map-player").value = String(s.rules && s.rules.show_map_player !== false);
-        }
-        if (document.getElementById("cfg-third-person")) {
-            document.getElementById("cfg-third-person").value = String(s.rules && s.rules.third_person !== false);
-        }
-        if (document.getElementById("cfg-crosshair")) {
-            document.getElementById("cfg-crosshair").value = String(s.rules && s.rules.crosshair !== false);
-        }
-        if (document.getElementById("cfg-pvp-gamma")) {
-            document.getElementById("cfg-pvp-gamma").value = String(s.rules && s.rules.pvp_gamma !== false);
-        }
-    } catch (e) {
-        console.error("Error al cargar configuraciones:", e);
-    }
-}
-
-async function saveSettings(e) {
-    if (e) e.preventDefault();
-    const payload = {
-        server: {
-            session_name: document.getElementById("cfg-session-name")?.value || "",
-            world: document.getElementById("cfg-world")?.value || "TheIsland",
-            server_password: document.getElementById("cfg-server-pass")?.value || "",
-            admin_password: document.getElementById("cfg-admin-pass")?.value || "",
-            max_players: parseInt(document.getElementById("cfg-max-players")?.value) || 20,
-            cluster_id: document.getElementById("cfg-cluster-id")?.value || "",
-            mod_ids: document.getElementById("cfg-mods")?.value || "",
-            additional_args: document.getElementById("cfg-additional-args")?.value || "",
-            battleeye: document.getElementById("cfg-battleeye")?.value === "true",
-            update_on_start: document.getElementById("cfg-update-on-start")?.value === "true",
-            autostart_server: document.getElementById("cfg-autostart-server")?.value === "true"
-        },
-        multipliers: {
-            xp: document.getElementById("cfg-xp")?.value || "1.0",
-            taming: document.getElementById("cfg-taming")?.value || "1.0",
-            harvest: document.getElementById("cfg-harvest")?.value || "1.0",
-            mating: document.getElementById("cfg-mating")?.value || "1.0",
-            hatch: document.getElementById("cfg-hatch")?.value || "1.0",
-            mature: document.getElementById("cfg-mature")?.value || "1.0",
-            crafting: document.getElementById("cfg-crafting")?.value || "1.0",
-            day_cycle: document.getElementById("cfg-day-cycle")?.value || "1.0",
-            day_time: document.getElementById("cfg-day-time")?.value || "1.0",
-            night_time: document.getElementById("cfg-night-time")?.value || "1.0"
-        },
-        rules: {
-            pve_mode: document.getElementById("cfg-mode")?.value === "pve",
-            show_map_player: document.getElementById("cfg-show-map-player")?.value === "true",
-            third_person: document.getElementById("cfg-third-person")?.value === "true",
-            crosshair: document.getElementById("cfg-crosshair")?.value === "true",
-            pvp_gamma: document.getElementById("cfg-pvp-gamma")?.value === "true"
-        }
-    };
-
-    try {
-        const res = await fetch("/api/settings", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast("Configuración guardada en GameUserSettings.ini y Game.ini", "success");
-        } else {
-            showToast("Error al guardar configuraciones.", "error");
-        }
-    } catch (err) {
-        showToast("Error de conexión al guardar configuraciones.", "error");
-    }
-}
-
-// --- Tareas Programadas y Automatizaciones ---
-async function loadTaskSettings() {
-    try {
-        const res = await fetch("/api/tasks/config");
-        const cfg = await res.json();
-
-        const setVal = (id, val) => {
-            const el = document.getElementById(id);
-            if (el) el.value = val;
-        };
-
-        setVal("task-schedule-enabled", String(!!cfg.schedule_enabled));
-        setVal("task-schedule-start", cfg.schedule_start || "20:00");
-        setVal("task-schedule-stop", cfg.schedule_stop || "00:00");
-        setVal("task-schedule-warn", cfg.schedule_warn_mins || 10);
-        setVal("task-backup-enabled", String(cfg.auto_backup_enabled !== false));
-        setVal("task-backup-hours", cfg.auto_backup_interval_hours || 6);
-        setVal("task-backup-max-count", cfg.backup_max_count || 10);
-        setVal("task-dino-wipe-enabled", String(!!cfg.auto_dino_wipe_enabled));
-        setVal("task-dino-wipe-hours", cfg.auto_dino_wipe_hours || 24);
-        setVal("task-restart-hours", cfg.auto_restart_hours || 0);
-    } catch (e) {
-        console.error("Error al cargar configuración de tareas:", e);
-    }
-}
-
-async function saveTaskSettings() {
-    const getVal = (id, fallback) => {
-        const el = document.getElementById(id);
-        return el ? el.value : fallback;
-    };
-
-    const payload = {
-        schedule_enabled: getVal("task-schedule-enabled", "false") === "true",
-        schedule_start: getVal("task-schedule-start", "20:00"),
-        schedule_stop: getVal("task-schedule-stop", "00:00"),
-        schedule_warn_mins: parseInt(getVal("task-schedule-warn", "10")) || 10,
-        auto_backup_enabled: getVal("task-backup-enabled", "true") === "true",
-        auto_backup_interval_hours: parseInt(getVal("task-backup-hours", "6")) || 6,
-        backup_max_count: parseInt(getVal("task-backup-max-count", "10")) || 10,
-        auto_dino_wipe_enabled: getVal("task-dino-wipe-enabled", "false") === "true",
-        auto_dino_wipe_hours: parseInt(getVal("task-dino-wipe-hours", "24")) || 24,
-        auto_restart_hours: parseInt(getVal("task-restart-hours", "0")) || 0
-    };
-
-    try {
-        const res = await fetch("/api/tasks/config", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast("Horarios y automatizaciones guardados con éxito", "success");
-        } else {
-            showToast("Error al guardar tareas programadas.", "error");
-        }
-    } catch (e) {
-        showToast("Error de conexión al guardar tareas.", "error");
-    }
-}
-
-async function triggerRestartSafeModal() {
-    const confirmed = await App.confirm({
-        title: "Reinicio Seguro de Servidor",
-        message: "¿Iniciar reinicio programado con cuenta regresiva de 5 minutos y avisos globales en el chat in-game?",
-        confirmText: "Iniciar Reinicio",
-        warning: true
-    });
-    if (!confirmed) return;
-
-    try {
-        showToast("Iniciando cuenta regresiva de reinicio (5 min)...", "info");
-        const res = await fetch("/api/server/restart_safe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ minutes: 5 })
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast(data.message || "Reinicio seguro iniciado.", "success");
-        } else {
-            showToast("Error al iniciar reinicio seguro.", "error");
-        }
-    } catch (e) {
-        showToast("Error de conexión al solicitar reinicio.", "error");
-    }
-}
-
-// --- Sistema de Diálogos Modales y Notificaciones (Dockraft Style) ---
+// --- Diálogos modales y notificaciones ---
 const App = {
+  escapeHtml,
+
+  t(key, vars, fallback) {
+    if (window.I18n && typeof window.I18n.t === 'function') {
+      return window.I18n.t(key, vars, fallback);
+    }
+    return fallback !== undefined ? fallback : key;
+  },
+
+  getInstanceId() {
+    if (typeof currentInstanceId === 'string' && currentInstanceId.trim()) {
+      return currentInstanceId.trim();
+    }
+    if (typeof document !== 'undefined') {
+      const shell = document.getElementById('app-shell');
+      const attr = shell ? shell.getAttribute('data-active-instance') : null;
+      if (attr && attr.trim()) return attr.trim();
+    }
+    return 'main';
+  },
+
+  copyToClipboard(text, successMessage) {
+    if (!text) return Promise.resolve(false);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).then(() => {
+        if (successMessage) this.showToast(successMessage, 'success');
+        return true;
+      }).catch(() => {
+        this.showToast(String(text), 'info');
+        return false;
+      });
+    }
+    this.showToast(String(text), 'info');
+    return Promise.resolve(false);
+  },
+
   showToast(message, type = 'info') {
     let container = document.getElementById('toast-container');
     if (!container) {
@@ -1438,66 +1041,32 @@ function showToast(message, type = "info") {
   App.showToast(message, type);
 }
 
-// --- Asistente de Configuración Inicial & Descarga ---
-function selectMap(mapName, element) {
-    const hiddenInput = document.getElementById("wizard-map");
-    if (hiddenInput) hiddenInput.value = mapName;
-    document.querySelectorAll(".map-card").forEach(c => c.classList.remove("selected"));
-    if (element) element.classList.add("selected");
-}
+// --- Clúster y multi-instancia ---
 
-async function startServerInstallation(e) {
-    if (e) e.preventDefault();
-    const ok = await App.confirm({
-        title: "Instalación del Servidor ARK",
-        message: "¿Deseas guardar estas configuraciones e iniciar la descarga del servidor de ARK con SteamCMD?",
-        confirmText: "Instalar Servidor"
-    });
-    if (!ok) return;
-
-    const payload = {
-        world: document.getElementById("wizard-map") ? document.getElementById("wizard-map").value : "TheIsland",
-        session_name: document.getElementById("wizard-session-name") ? document.getElementById("wizard-session-name").value : "ARK Server",
-        server_password: document.getElementById("wizard-server-pass") ? document.getElementById("wizard-server-pass").value : "",
-        admin_password: document.getElementById("wizard-admin-pass") ? document.getElementById("wizard-admin-pass").value : "adminpass",
-        max_players: document.getElementById("wizard-max-players") ? parseInt(document.getElementById("wizard-max-players").value) || 20 : 20,
-        server_pve: document.getElementById("wizard-mode") ? document.getElementById("wizard-mode").value === "pve" : false,
-        xp_multiplier: document.getElementById("wizard-xp") ? document.getElementById("wizard-xp").value : "1.0",
-        taming_multiplier: document.getElementById("wizard-taming") ? document.getElementById("wizard-taming").value : "1.0",
-        harvest_multiplier: document.getElementById("wizard-harvest") ? document.getElementById("wizard-harvest").value : "1.0",
-        hatch_multiplier: document.getElementById("wizard-hatch") ? document.getElementById("wizard-hatch").value : "1.0",
-        mature_multiplier: document.getElementById("wizard-mature") ? document.getElementById("wizard-mature").value : "1.0",
-        mod_ids: document.getElementById("wizard-mods") ? document.getElementById("wizard-mods").value : ""
-    };
-
-    showToast("Iniciando descarga con SteamCMD...", "info");
-    try {
-        const res = await fetch("/api/server/install", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast("Descarga iniciada. Redirigiendo a la consola...", "success");
-            switchTab("console");
-        } else {
-            showToast(data.error || "Error al iniciar la instalación.", "error");
-        }
-    } catch (err) {
-        showToast("Error de conexión al iniciar instalación.", "error");
+async function loadClusterInstances(forceDirect) {
+    markTabLoaded("cluster:instances", currentInstanceId);
+    if (!forceDirect && typeof window !== "undefined" && window.ArkHub && typeof window.ArkHub.loadHubCards === "function") {
+        try {
+            await window.ArkHub.loadHubCards(true);
+            if (window.clusterData) {
+                clusterData = window.clusterData;
+            }
+            const mapSelect = document.getElementById("add-inst-map");
+            if (mapSelect && clusterData && clusterData.maps && mapSelect.children.length === 0) {
+                clusterData.maps.forEach(m => {
+                    const opt = document.createElement("option");
+                    opt.value = m.id;
+                    opt.textContent = `${m.name} (${m.id})`;
+                    mapSelect.appendChild(opt);
+                });
+            }
+            return;
+        } catch (_) {}
     }
-}
-
-
-// ==========================================
-// --- Módulo de Clúster & Multi-Instancia ---
-// ==========================================
-
-async function loadClusterInstances() {
     try {
         const res = await fetch("/api/cluster/instances");
         clusterData = await res.json();
+        if (typeof window !== "undefined") window.clusterData = clusterData;
         const instances = clusterData.instances || [];
 
         // 1. Actualizar el selector en el Header (Condicional: badge si <= 1, selector si > 1)
@@ -1508,8 +1077,8 @@ async function loadClusterInstances() {
         if (instances.length <= 1) {
             if (singleBadge) {
                 singleBadge.style.display = "inline-flex";
-                if (singleMapName && instances[0]) {
-                    singleMapName.textContent = instances[0].map || "The Island";
+                if (singleMapName) {
+                    singleMapName.textContent = instances[0] ? (instances[0].name || instances[0].map || instances[0].id) : "Sin servidores";
                 }
             }
             if (select) select.style.display = "none";
@@ -1540,6 +1109,14 @@ async function loadClusterInstances() {
             grid.innerHTML = "";
             let onlineCount = 0;
 
+            if (instances.length === 0) {
+                grid.innerHTML = `
+                    <div style="text-align: center; padding: 32px; color: var(--text-dim); grid-column: 1 / -1;">
+                        No hay mapas registrados en el clúster. Pulsa <strong>Nuevo Mapa</strong> para añadir el primero.
+                    </div>
+                `;
+            }
+
             instances.forEach(inst => {
                 const isOnline = inst.status === "RUNNING";
                 if (isOnline) onlineCount++;
@@ -1556,11 +1133,10 @@ async function loadClusterInstances() {
                         <div>
                             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
                                 <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #f0f6fc;">${escapeHtml(inst.name)}</h4>
-                                ${inst.is_primary ? '<span class="badge" style="font-size: 0.68rem; background: #238636; color: #fff; padding: 2px 7px; border-radius: 4px;">Principal</span>' : ''}
                                 ${isSelected ? '<span class="badge" style="font-size: 0.68rem; background: #1f6feb; color: #fff; padding: 2px 7px; border-radius: 4px;">Activo en Panel</span>' : ''}
                             </div>
                             <div style="font-size: 0.8rem; color: #8b949e;">
-                                Mapa oficial: <code style="color: #79c0ff; background: rgba(56, 139, 253, 0.1); padding: 2px 6px; border-radius: 4px;">${inst.map}</code>
+                                Mapa oficial: <code style="color: #79c0ff; background: rgba(56, 139, 253, 0.1); padding: 2px 6px; border-radius: 4px;">${escapeHtml(inst.map)}</code>
                             </div>
                         </div>
                         <span class="status-pill ${isOnline ? 'running' : 'offline'}" style="font-size: 0.74rem; padding: 3px 10px; flex-shrink: 0;">
@@ -1570,37 +1146,36 @@ async function loadClusterInstances() {
                     </div>
 
                     <div style="background: rgba(13, 17, 23, 0.8); border: 1px solid #30363d; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 0.82rem; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                        <div><span style="color: #8b949e;">Puerto Juego:</span> <strong style="color: #f0f6fc;">${inst.server_port}/UDP</strong></div>
-                        <div><span style="color: #8b949e;">Puerto Query:</span> <strong style="color: #f0f6fc;">${inst.query_port}/UDP</strong></div>
-                        <div><span style="color: #8b949e;">Puerto RCON:</span> <strong style="color: #f0f6fc;">${inst.rcon_port}/TCP</strong></div>
-                        <div><span style="color: #8b949e;">Límite Slots:</span> <strong style="color: #f0f6fc;">${inst.max_players} max</strong></div>
+                        <div><span style="color: #8b949e;">Puerto Juego:</span> <strong style="color: #f0f6fc;">${escapeHtml(inst.server_port)}/UDP</strong></div>
+                        <div><span style="color: #8b949e;">Puerto Query:</span> <strong style="color: #f0f6fc;">${escapeHtml(inst.query_port)}/UDP</strong></div>
+                        <div><span style="color: #8b949e;">Puerto RCON:</span> <strong style="color: #f0f6fc;">${escapeHtml(inst.rcon_port)}/TCP</strong></div>
+                        <div><span style="color: #8b949e;">Límite Slots:</span> <strong style="color: #f0f6fc;">${escapeHtml(inst.max_players)} max</strong></div>
+                        ${inst.public_address ? `<div style="grid-column: 1 / -1; border-top: 1px solid #21262d; padding-top: 6px; margin-top: 2px;"><span style="color: #8b949e;">Playit / Dominio:</span> <code style="color: #4ab885;">${escapeHtml(inst.public_address)}</code></div>` : ''}
                     </div>
 
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 4px;">
                         ${isOnline ? `
-                            <button class="btn btn-outline" onclick="stopClusterInstance('${inst.id}')" style="padding: 7px 14px; font-size: 0.82rem; color: #f85149; border-color: rgba(248, 81, 73, 0.4);">
+                            <button class="btn btn-outline" onclick="stopClusterInstance('${escapeHtml(inst.id)}')" style="padding: 7px 14px; font-size: 0.82rem; color: #f85149; border-color: rgba(248, 81, 73, 0.4);">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
                                 <span>Detener</span>
                             </button>
-                            <button class="btn btn-secondary" onclick="restartClusterInstance('${inst.id}')" style="padding: 7px 14px; font-size: 0.82rem;">
+                            <button class="btn btn-secondary" onclick="restartClusterInstance('${escapeHtml(inst.id)}')" style="padding: 7px 14px; font-size: 0.82rem;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                                 <span>Reiniciar</span>
                             </button>
                         ` : `
-                            <button class="btn btn-success" onclick="startClusterInstance('${inst.id}')" style="padding: 7px 16px; font-size: 0.82rem;">
+                            <button class="btn btn-success" onclick="startClusterInstance('${escapeHtml(inst.id)}')" style="padding: 7px 16px; font-size: 0.82rem;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                                 <span>Iniciar</span>
                             </button>
                         `}
-                        <button class="btn btn-primary" onclick="onSwitchClusterServer('${inst.id}')" style="padding: 7px 18px; font-size: 0.82rem;">
+                        <button class="btn btn-primary" onclick="onSwitchClusterServer('${escapeHtml(inst.id)}')" style="padding: 7px 18px; font-size: 0.82rem;">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
                             <span>Administrar</span>
                         </button>
-                        ${!inst.is_primary ? `
-                            <button class="action-icon-btn" onclick="deleteClusterInstance('${inst.id}', '${inst.name}')" title="Eliminar del clúster" style="padding: 7px 10px; color: #f85149; border: 1px solid rgba(248, 81, 73, 0.3); border-radius: 6px; margin-left: auto;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                            </button>
-                        ` : ''}
+                        <button class="action-icon-btn" onclick="deleteClusterInstance('${escapeHtml(inst.id)}', '${escapeHtml(inst.name)}')" title="Eliminar del clúster" style="padding: 7px 10px; color: #f85149; border: 1px solid rgba(248, 81, 73, 0.3); border-radius: 6px; margin-left: auto;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
                     </div>
                 `;
                 grid.appendChild(card);
@@ -1667,9 +1242,15 @@ async function loadClusterTributes() {
     }
 }
 
-function onSwitchClusterServer(instanceId) {
-    currentInstanceId = instanceId;
-    localStorage.setItem("ark_active_instance", instanceId);
+function onSwitchClusterServer(instanceId, options) {
+    const opts = options || {};
+    currentInstanceId = instanceId || "main";
+    if (typeof localStorage !== "undefined") {
+        localStorage.setItem("ark_active_instance", currentInstanceId);
+    }
+    syncInstanceCookie(currentInstanceId);
+    const appShell = typeof document !== "undefined" ? document.getElementById("app-shell") : null;
+    if (appShell) appShell.setAttribute("data-active-instance", currentInstanceId);
 
     // Sincronizar el select del header
     const select = document.getElementById("cluster-server-select");
@@ -1689,7 +1270,19 @@ function onSwitchClusterServer(instanceId) {
             const mobMap = document.getElementById("banner-mob-map");
             if (mobMap && targetInst.map) mobMap.textContent = targetInst.map;
             const singleMap = document.getElementById("cluster-single-map-name");
-            if (singleMap && targetInst.map) singleMap.textContent = targetInst.map;
+            if (singleMap && targetInst.map) singleMap.textContent = targetInst.name || targetInst.map;
+            const connectBox = document.getElementById("header-connect-box");
+            const connectAddr = document.getElementById("header-connect-addr");
+            const pubAddr = (targetInst.public_address || "").trim();
+            if (connectBox) {
+                if (targetInst.query_port) connectBox.setAttribute("data-query-port", String(targetInst.query_port));
+                if (targetInst.server_port) connectBox.setAttribute("data-server-port", String(targetInst.server_port));
+                connectBox.setAttribute("data-public-address", pubAddr);
+            }
+            if (connectAddr) {
+                const host = window.location.hostname || "127.0.0.1";
+                connectAddr.textContent = pubAddr || `${host}:${targetInst.query_port || 27015}`;
+            }
         }
     }
 
@@ -1699,29 +1292,39 @@ function onSwitchClusterServer(instanceId) {
     if (termMap && targetInst) termMap.textContent = `MAPA: ${targetInst.map || targetInst.name}`;
     if (termRcon && targetInst) termRcon.textContent = `RCON: ${targetInst.rcon_port || 27020}`;
 
-    // Reconectar la consola WebSocket al nodo seleccionado
-    if (ws) {
-        try { ws.close(); } catch(e) {}
-        ws = null;
+    // Reconectar la consola WebSocket al nodo seleccionado (delegado a console.js)
+    const nodeTitle = targetInst ? targetInst.name : instanceId;
+    if (window.ArkConsole && typeof window.ArkConsole.reconnect === "function") {
+        window.ArkConsole.reconnect(instanceId, nodeTitle);
+    } else if (typeof initWebSocket === "function") {
+        initWebSocket();
     }
-    const consoleOut = document.getElementById("console-output");
-    if (consoleOut) {
-        const nodeTitle = targetInst ? targetInst.name : instanceId;
-        consoleOut.innerHTML = `<div class="log-line info" style="color: #58a6ff; font-weight: 600;">[ARK Server Manager] Conectando consola a nodo: ${nodeTitle}...</div>`;
-    }
-    initWebSocket();
 
     showToast(`Cambiando contexto a nodo: ${instanceId}`, "info");
 
-    // Recargar datos para el nuevo mapa activo
-    loadSettings();
-    loadPlayers();
-    loadClusterInstances();
+    // Invalidar caché de pestañas cargadas para la nueva instancia y recargar SOLO la pestaña activa
+    resetTabLoadCache();
+    const activeTab = getActiveTabId();
+    if (activeTab && !(activeTab === "cluster" && opts.skipClusterReload)) {
+        loadTabData(activeTab, { force: true });
+    }
+    if (!opts.skipAuthRefresh) {
+        window.ArkUsers && typeof window.ArkUsers.refreshAuthContext === "function" && window.ArkUsers.refreshAuthContext(currentInstanceId);
+    }
+    if (!opts.skipClusterReload) {
+        loadClusterInstances();
+    }
 }
 
-function openAddInstanceModal() {
+async function openAddInstanceModal() {
     const modal = document.getElementById("modal-add-instance");
     if (!modal) return;
+
+    if (!clusterData || !Array.isArray(clusterData.maps) || clusterData.maps.length === 0) {
+        try {
+            await loadClusterInstances();
+        } catch (_) {}
+    }
 
     const mapSelect = document.getElementById("add-inst-map");
     if (mapSelect && clusterData && clusterData.maps) {
@@ -1748,6 +1351,9 @@ function openAddInstanceModal() {
     if (mapSelect && mapSelect.value) {
         onMapSelectionChange(mapSelect.value);
     }
+
+    const pubAddrInput = document.getElementById("add-inst-public-address");
+    if (pubAddrInput) pubAddrInput.value = "";
 
     modal.style.display = "flex";
 }
@@ -1804,6 +1410,7 @@ async function submitNewInstance() {
     const rcon_port = isNaN(rconVal) ? undefined : rconVal;
     const max_players = parseInt(document.getElementById("add-inst-players").value) || 20;
     const alt_save_dir = document.getElementById("add-inst-altsave").value.trim() || map;
+    const public_address = (document.getElementById("add-inst-public-address")?.value || "").trim();
 
     if (!name) {
         showToast("Por favor ingresa un nombre para el servidor.", "error");
@@ -1817,7 +1424,8 @@ async function submitNewInstance() {
         query_port: query_port,
         rcon_port: rcon_port,
         max_players: max_players,
-        alt_save_dir: alt_save_dir
+        alt_save_dir: alt_save_dir,
+        public_address: public_address
     };
 
     try {
@@ -2008,364 +1616,22 @@ async function deleteTribute(filename) {
 
 
 
-// --- GESTIÓN DE MODS DE STEAM WORKSHOP ---
-let activeModsList = [];
-
-async function loadMods() {
-    try {
-        const res = await fetch("/api/mods");
-        const data = await res.json();
-        activeModsList = data.mods || [];
-
-        const countEl = document.getElementById("mods-count-val");
-        if (countEl) countEl.textContent = activeModsList.length;
-
-        const listContainer = document.getElementById("active-mods-list");
-        if (!listContainer) return;
-
-        if (activeModsList.length === 0) {
-            listContainer.innerHTML = `
-                <div style="text-align: center; padding: 24px; color: var(--text-dim); font-size: 0.85rem;">
-                    No hay mods configurados en el servidor actualmente.<br>
-                    Puedes añadir uno manualmente arriba o seleccionar uno del catálogo recomendado.
-                </div>`;
-            return;
-        }
-
-        listContainer.innerHTML = activeModsList.map((modId, index) => `
-            <div class="mod-card" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 6px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-dim); width: 20px;">#${index + 1}</span>
-                    <div>
-                        <div style="font-weight: 600; font-size: 0.9rem; color: #79c0ff; font-family: var(--font-mono);">
-                            Mod ID: ${modId}
-                        </div>
-                        <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${modId}" target="_blank" rel="noopener noreferrer" style="font-size: 0.75rem; color: #58a6ff; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
-                            <span>Ver en Steam Workshop</span>
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                        </a>
-                    </div>
-                </div>
-                <button type="button" class="btn btn-outline" onclick="removeMod('${modId}')" title="Quitar mod" style="padding: 4px 10px; font-size: 0.78rem; border-color: #f85149; color: #ff7b72;">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    <span>Quitar</span>
-                </button>
-            </div>
-        `).join("");
-    } catch (e) {
-        console.error("Error cargando mods:", e);
+// --- Historial de auditoría (delega a logs.js) ---
+function loadActivityLogs() {
+    if (window.ArkLogs && typeof window.ArkLogs.loadActivityLogs === "function") {
+        return window.ArkLogs.loadActivityLogs();
     }
-}
-
-async function addModManual() {
-    const input = document.getElementById("new-mod-id");
-    if (!input) return;
-    const modId = input.value.trim();
-    if (!modId || !/^[0-9]+$/.test(modId)) {
-        showToast("Por favor ingresa un Mod ID numérico válido de Steam.", "error");
-        return;
-    }
-    if (activeModsList.includes(modId)) {
-        showToast(`El mod ${modId} ya se encuentra en la lista.`, "warning");
-        return;
-    }
-    activeModsList.push(modId);
-    await saveModsList();
-    input.value = "";
-}
-
-async function addPresetMod(modId, modName) {
-    if (activeModsList.includes(modId)) {
-        showToast(`El mod ${modName} ya está añadido.`, "warning");
-        return;
-    }
-    activeModsList.push(modId);
-    await saveModsList();
-    showToast(`Mod "${modName}" añadido correctamente.`, "success");
-}
-
-async function removeMod(modId) {
-    const ok = await App.confirm({
-        title: "Quitar Mod",
-        message: `¿Deseas quitar el Mod ID ${modId} de la lista activa del servidor?`,
-        confirmText: "Quitar Mod",
-        warning: true
-    });
-    if (!ok) return;
-    activeModsList = activeModsList.filter(id => id !== modId);
-    await saveModsList();
-    showToast(`Mod ${modId} eliminado.`, "info");
-}
-
-async function saveModsList() {
-    try {
-        const raw_ids = activeModsList.join(",");
-        const res = await fetch("/api/mods", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ mod_ids: raw_ids })
-        });
-        const data = await res.json();
-        if (data.success) {
-            loadMods();
-        } else {
-            showToast("Error al guardar la lista de mods.", "error");
-        }
-    } catch (e) {
-        showToast("Error de conexión al guardar mods.", "error");
-    }
-}
-
-async function updateModsNow() {
-    showToast("Iniciando actualización de mods en segundo plano...", "info");
-    try {
-        const res = await fetch("/api/mods/update", { method: "POST" });
-        const data = await res.json();
-        if (data.success) {
-            showToast("Comprobando actualizaciones de mods. Revisa la consola en vivo.", "success");
-        } else {
-            showToast("No se pudo iniciar la actualización de mods.", "error");
-        }
-    } catch (e) {
-        showToast("Error de conexión al solicitar actualización.", "error");
-    }
-}
-
-// --- COMANDOS RCON RÁPIDOS ---
-async function sendQuickRcon(command) {
-    showToast(`Ejecutando: ${command}...`, "info");
-    try {
-        const res = await fetch("/api/server/command", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ command })
-        });
-        const data = await res.json();
-        const respText = data.response ? `[RCON] ${data.response}` : `[RCON] Comando '${command}' ejecutado.`;
-        
-        // Reflejar en la consola web
-        const consoleOutput = document.getElementById("console-output");
-        if (consoleOutput) {
-            const line = document.createElement("div");
-            line.style.color = "#58a6ff";
-            line.textContent = respText;
-            consoleOutput.appendChild(line);
-            consoleOutput.scrollTop = consoleOutput.scrollHeight;
-        }
-        showToast("Comando RCON ejecutado con éxito.", "success");
-        loadActivityLogs();
-    } catch (e) {
-        showToast("Error al enviar comando RCON.", "error");
-    }
-}
-
-// --- FILTRO DE CONSOLA EN VIVO ---
-function filterConsoleLogs(term) {
-    const consoleOutput = document.getElementById("console-output");
-    if (!consoleOutput) return;
-    const cleanTerm = (term || "").toLowerCase().trim();
-    const lines = consoleOutput.children;
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (!cleanTerm) {
-            line.style.display = "";
-        } else {
-            const matches = line.textContent.toLowerCase().includes(cleanTerm);
-            line.style.display = matches ? "" : "none";
-        }
-    }
-}
-
-// --- HISTORIAL DE AUDITORÍA Y ACTIVIDAD ---
-async function loadActivityLogs() {
-    const tbody = document.getElementById("activity-log-body");
-    if (!tbody) return;
-    try {
-        const res = await fetch("/api/activity");
-        const data = await res.json();
-        const activities = data.activities || [];
-
-        if (activities.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 14px; color: var(--text-dim);">No hay registros de actividad recientes.</td></tr>`;
-            return;
-        }
-
-        tbody.innerHTML = activities.slice(0, 30).map(act => `
-            <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
-                <td style="padding: 8px 14px; color: var(--text-dim); font-family: var(--font-mono); font-size: 0.78rem;">${act.timestamp}</td>
-                <td style="padding: 8px 14px;">
-                    <span class="badge" style="background: rgba(56, 139, 253, 0.15); color: #58a6ff; border: 1px solid rgba(56, 139, 253, 0.3); font-size: 0.72rem; padding: 2px 6px;">${act.category}</span>
-                </td>
-                <td style="padding: 8px 14px; font-weight: 600; color: #c9d1d9;">${act.user}</td>
-                <td style="padding: 8px 14px; color: #8b949e;">${act.message}</td>
-            </tr>
-        `).join("");
-    } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 14px; color: #ff7b72;">Error al cargar el historial de actividad.</td></tr>`;
-    }
-}
-
-// --- Webhooks de Discord (Dockraft Style) ---
-async function loadWebhookSettings() {
-    try {
-        const res = await fetch("/api/webhooks");
-        const data = await res.json();
-        
-        const input = document.getElementById("webhook-url");
-        if (input && data.url) input.value = data.url;
-
-        const langSelect = document.getElementById("webhook-lang");
-        if (langSelect && data.language) langSelect.value = data.language;
-
-        const ev = data.events || {};
-        const setCheck = (id, val) => {
-            const el = document.getElementById(id);
-            if (el) el.checked = val !== false;
-        };
-
-        setCheck("wh-evt-start", ev.start);
-        setCheck("wh-evt-starting", ev.starting);
-        setCheck("wh-evt-shutdown", ev.shutdown);
-        setCheck("wh-evt-shutdown-warn", ev.shutdown_warn);
-        setCheck("wh-evt-backup", ev.backup);
-        setCheck("wh-evt-dino-wipe", ev.dino_wipe);
-        setCheck("wh-evt-restart", ev.restart);
-        const elPlayers = document.getElementById("wh-evt-players");
-        if (elPlayers) elPlayers.checked = !!ev.players;
-    } catch (e) {
-        console.error("Error al cargar webhook:", e);
-    }
-}
-
-async function saveWebhookSettings() {
-    const input = document.getElementById("webhook-url");
-    const url = input ? input.value.trim() : "";
-    const lang = document.getElementById("webhook-lang")?.value || "es";
-
-    const getCheck = (id, fallback) => {
-        const el = document.getElementById(id);
-        return el ? el.checked : fallback;
-    };
-
-    const eventsPayload = {
-        start: getCheck("wh-evt-start", true),
-        starting: getCheck("wh-evt-starting", true),
-        shutdown: getCheck("wh-evt-shutdown", true),
-        shutdown_warn: getCheck("wh-evt-shutdown-warn", true),
-        backup: getCheck("wh-evt-backup", true),
-        dino_wipe: getCheck("wh-evt-dino-wipe", true),
-        restart: getCheck("wh-evt-restart", true),
-        players: getCheck("wh-evt-players", false)
-    };
-
-    try {
-        const res = await fetch("/api/webhooks", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: url, language: lang, events: eventsPayload })
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast("Configuración de Webhook guardada exitosamente.", "success");
-        } else {
-            showToast("Error al guardar webhook.", "error");
-        }
-    } catch (e) {
-        showToast("Error de conexión al guardar webhook.", "error");
-    }
-}
-
-async function testWebhookNotification() {
-    const input = document.getElementById("webhook-url");
-    const url = input ? input.value.trim() : "";
-    if (!url) {
-        showToast("Por favor ingresa primero la URL del Webhook.", "error");
-        return;
-    }
-    showToast("Enviando notificación de prueba a Discord...", "info");
-    try {
-        const res = await fetch("/api/webhooks/test", { method: "POST" });
-        const data = await res.json();
-        if (data.success) {
-            showToast("¡Notificación entregada con éxito a tu canal de Discord!", "success");
-        } else {
-            showToast(data.error || "No se pudo entregar la notificación a Discord.", "error");
-        }
-    } catch (e) {
-        showToast("Error al probar notificación de Discord.", "error");
-    }
-}
-
-// --- Historial de Auditoría (7 Días) ---
-let activityLogsData = [];
-
-async function loadActivityLogs() {
-    const tbody = document.getElementById("activity-log-body");
-    if (!tbody) return;
-    try {
-        const res = await fetch("/api/activity");
-        const data = await res.json();
-        activityLogsData = data.activities || [];
-        const countBadge = document.getElementById("audit-count-badge");
-        if (countBadge) countBadge.textContent = `${activityLogsData.length} registros`;
-        renderActivityLogs(activityLogsData);
-    } catch (e) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-dim); padding: 14px;">Error cargando historial de auditoría.</td></tr>`;
-    }
+    return Promise.resolve();
 }
 
 function renderActivityLogs(logs) {
-    const tbody = document.getElementById("activity-log-body");
-    if (!tbody) return;
-    if (!logs || logs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-dim); padding: 16px;">No hay actividades registradas en los últimos 7 días.</td></tr>`;
-        return;
+    if (window.ArkLogs && typeof window.ArkLogs.renderActivityLogs === "function") {
+        return window.ArkLogs.renderActivityLogs(logs);
     }
-
-    const categoryColors = {
-        "Servidor": "#58a6ff",
-        "Seguridad": "#f85149",
-        "Consola": "#79c0ff",
-        "ARK": "#3fb950",
-        "Mods": "#d29922",
-        "Jugadores": "#a371f7",
-        "Configuración": "#38bdf8",
-        "Webhooks": "#58a6ff",
-        "Tareas": "#e3b341",
-        "Backups": "#3fb950",
-        "Archivos": "#8b949e",
-        "Clúster": "#58a6ff",
-        "Instalación": "#f0883e"
-    };
-
-    tbody.innerHTML = logs.map(item => {
-        const color = categoryColors[item.category] || "#8b949e";
-        return `
-            <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 8px 14px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); white-space: nowrap;">${item.timestamp}</td>
-                <td style="padding: 8px 14px; white-space: nowrap;">
-                    <span style="font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; background: rgba(255,255,255,0.06); color: ${color}; border: 1px solid ${color}44;">
-                        ${item.category}
-                    </span>
-                </td>
-                <td style="padding: 8px 14px; color: var(--text-color); font-weight: 500; font-size: 0.8rem; white-space: nowrap;">${item.user || "Sistema"}</td>
-                <td style="padding: 8px 14px; color: var(--text-muted); font-size: 0.82rem; word-break: break-word;">${item.message}</td>
-            </tr>
-        `;
-    }).join("");
 }
 
 function filterActivityLogs(query) {
-    if (!query || !query.trim()) {
-        renderActivityLogs(activityLogsData);
-        return;
+    if (window.ArkLogs && typeof window.ArkLogs.filterActivityLogs === "function") {
+        return window.ArkLogs.filterActivityLogs(query);
     }
-    const q = query.toLowerCase().trim();
-    const filtered = activityLogsData.filter(item => {
-        return (item.message && item.message.toLowerCase().includes(q)) ||
-               (item.category && item.category.toLowerCase().includes(q)) ||
-               (item.user && item.user.toLowerCase().includes(q)) ||
-               (item.timestamp && item.timestamp.toLowerCase().includes(q));
-    });
-    renderActivityLogs(filtered);
 }

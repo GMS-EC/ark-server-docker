@@ -91,6 +91,7 @@ RUN pip3 install --no-cache-dir --break-system-packages -r /app/requirements.txt
 
 COPY app/ /app/app/
 COPY web/ /app/web/
+COPY CHANGELOG.md /app/
 RUN chown -R steam:steam /app
 
 COPY ./scripts /home/steam/scripts/
