@@ -904,6 +904,33 @@ class ProcessManager:
                     instance_id=iid,
                 )
 
+    def _find_ark_processes(self, instance_id: str, server_port: int) -> List[psutil.Process]:
+        """Devuelve los procesos `ShooterGameServer` pertenecientes a la instancia dada."""
+        found: List[psutil.Process] = []
+        port_str = f"Port={server_port}"
+        try:
+            for p in psutil.process_iter(['name', 'cmdline']):
+                name = (p.info.get('name') or '').lower()
+                cmdline_list = p.info.get('cmdline') or []
+                cmdline = ' '.join(cmdline_list)
+                cmdline_low = cmdline.lower()
+                is_server = (
+                    'shootergameserver' in name
+                    or name.startswith('shootergameserv')
+                    or 'shootergameserver' in cmdline_low
+                )
+                if not is_server:
+                    continue
+                if instance_id == DEFAULT_INSTANCE_ID:
+                    has_other_port = any("Port=" in arg and port_str not in arg for arg in cmdline_list)
+                    if not has_other_port:
+                        found.append(p)
+                elif port_str in cmdline:
+                    found.append(p)
+        except Exception:
+            pass
+        return found
+
     async def stop_server(self, grace_seconds: int = 10, instance_id: Optional[str] = None) -> bool:
         rt = self._get_runtime(instance_id)
         iid = rt.instance_id
@@ -918,55 +945,90 @@ class ProcessManager:
 
         try:
             if rt.rcon:
-                await rt.rcon.broadcast("El servidor se apagara en 10 segundos. Guardando mundo...")
-                await rt.rcon.save_world()
+                await asyncio.wait_for(
+                    rt.rcon.broadcast("El servidor se apagara en 10 segundos. Guardando mundo..."),
+                    timeout=5.0,
+                )
+                await asyncio.wait_for(rt.rcon.save_world(), timeout=8.0)
                 await asyncio.sleep(2)
         except Exception:
             pass
 
         if shutil.which("arkmanager"):
+            proc = None
             try:
-                proc = await asyncio.create_subprocess_exec("arkmanager", "stop", "--saveworld", f"@{iid}")
-                await asyncio.wait_for(proc.wait(), timeout=max(15, grace_seconds))
-                rt.status = "OFFLINE"
-                rt.started_at = None
-                await rt.rcon.disconnect()
-                await self.broadcast_log("[ARK Server Manager] Servidor detenido exitosamente mediante arkmanager.", instance_id=iid)
-                return True
+                proc = await asyncio.create_subprocess_exec(
+                    "arkmanager", "stop", "--saveworld", f"@{iid}",
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                )
+                rc = await asyncio.wait_for(proc.wait(), timeout=max(20, grace_seconds))
+                # Dar 1s para que el proceso hijo termine de liberar PID
+                await asyncio.sleep(1)
+                if rc == 0 and not self._is_ark_process_running(instance_id=iid):
+                    rt.process = None
+                    rt.status = "OFFLINE"
+                    rt.started_at = None
+                    try:
+                        await asyncio.wait_for(rt.rcon.disconnect(), timeout=3.0)
+                    except Exception:
+                        pass
+                    await self.broadcast_log("[ARK Server Manager] Servidor detenido exitosamente mediante arkmanager.", instance_id=iid)
+                    return True
+                await self.broadcast_log(
+                    f"[ARK Server Manager] arkmanager stop finalizó (código {rc}) pero el proceso sigue activo; aplicando cierre directo...",
+                    instance_id=iid,
+                )
+            except asyncio.TimeoutError:
+                await self.broadcast_log("[ARK Server Manager] arkmanager stop agotó el tiempo; aplicando cierre directo...", instance_id=iid)
+                if proc and proc.returncode is None:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
             except Exception:
                 pass
 
+        # 1. Terminar el proceso wrapper (start.sh / runner) si sigue activo
         if rt.process and rt.process.returncode is None:
             try:
                 rt.process.terminate()
                 try:
-                    await asyncio.wait_for(rt.process.wait(), timeout=grace_seconds)
+                    await asyncio.wait_for(rt.process.wait(), timeout=min(8, grace_seconds))
                 except asyncio.TimeoutError:
                     rt.process.kill()
+                    try:
+                        await asyncio.wait_for(rt.process.wait(), timeout=3)
+                    except Exception:
+                        pass
             except Exception as e:
-                await self.broadcast_log(f"[ARK Server Manager] Error finalizando proceso: {e}", instance_id=iid)
+                await self.broadcast_log(f"[ARK Server Manager] Error finalizando proceso wrapper: {e}", instance_id=iid)
 
-        try:
-            port_str = f"Port={rt.server_port}"
-            for p in psutil.process_iter(['name', 'cmdline']):
-                name = p.info.get('name') or ''
-                cmdline_list = p.info.get('cmdline') or []
-                cmdline = ' '.join(cmdline_list)
-                if 'ShooterGameServer' not in name and 'ShooterGameServer' not in cmdline:
-                    continue
-                if iid == DEFAULT_INSTANCE_ID:
-                    has_other_port = any("Port=" in arg and port_str not in arg for arg in cmdline_list)
-                    if not has_other_port:
-                        p.terminate()
-                elif port_str in cmdline:
-                    p.terminate()
-        except Exception:
-            pass
+        # 2. Terminar procesos ShooterGameServer pertenecientes a esta instancia y esperar cierre real
+        targets = self._find_ark_processes(iid, rt.server_port)
+        for p in targets:
+            try:
+                p.terminate()
+            except Exception:
+                pass
+
+        if targets:
+            _, alive = await asyncio.to_thread(psutil.wait_procs, targets, timeout=max(8, grace_seconds))
+            for p in alive:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+            if alive:
+                await asyncio.to_thread(psutil.wait_procs, alive, timeout=5)
 
         rt.process = None
         rt.status = "OFFLINE"
         rt.started_at = None
-        await rt.rcon.disconnect()
+        try:
+            await asyncio.wait_for(rt.rcon.disconnect(), timeout=3.0)
+        except Exception:
+            pass
         await self.broadcast_log("[ARK Server Manager] Servidor de ARK detenido.", instance_id=iid)
         return True
 

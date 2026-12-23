@@ -252,6 +252,7 @@
       const status = normalizeStatus(inst.status);
       const isRunning = status === "RUNNING";
       const isStarting = status === "STARTING";
+      const isStopping = status === "STOPPING";
       const isActive = inst.id === state.activeInstanceId;
       const mapName = inst.map || inst.world || "TheIsland";
       const displayName = inst.name || mapName;
@@ -270,10 +271,12 @@
       const primaryBadge = "";
       const activeBorder = isActive ? " border-color: rgba(60, 163, 116, 0.55);" : "";
 
-      const powerButtons = (isRunning || isStarting)
-        ? '<button type="button" class="btn btn-outline" data-hub-action="stop" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem; color: var(--status-offline); border-color: rgba(248, 81, 73, 0.4);">' + esc(tr("btn.stop", null, "Detener")) + "</button>" +
-          (isRunning ? '<button type="button" class="btn btn-secondary" data-hub-action="restart" data-instance-id="' + safeId + '" style="padding: 6px 10px; font-size: 0.78rem;">' + esc(tr("btn.restart", null, "Reiniciar")) + "</button>" : "")
-        : '<button type="button" class="btn btn-secondary" data-hub-action="start" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.start", null, "Iniciar")) + "</button>";
+      const powerButtons = isStopping
+        ? '<button type="button" class="btn btn-outline" disabled style="padding: 6px 10px; font-size: 0.78rem; opacity: 0.55; cursor: not-allowed;">' + esc(tr("hub.status_stopping", null, "Deteniendo...")) + "</button>"
+        : (isRunning || isStarting)
+        ? '<button type="button" class="btn btn-outline" data-hub-action="stop" data-instance-id="' + safeId + '" data-instance-name="' + safeName + '" style="padding: 6px 10px; font-size: 0.78rem; color: var(--status-offline); border-color: rgba(248, 81, 73, 0.4);">' + esc(tr("btn.stop", null, "Detener")) + "</button>" +
+          (isRunning ? '<button type="button" class="btn btn-secondary" data-hub-action="restart" data-instance-id="' + safeId + '" data-instance-name="' + safeName + '" style="padding: 6px 10px; font-size: 0.78rem;">' + esc(tr("btn.restart", null, "Reiniciar")) + "</button>" : "")
+        : '<button type="button" class="btn btn-secondary" data-hub-action="start" data-instance-id="' + safeId + '" data-instance-name="' + safeName + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.start", null, "Iniciar")) + "</button>";
 
       const editButton =
         '<button type="button" class="btn btn-secondary" data-hub-action="edit" data-instance-id="' + safeId + '" style="padding: 6px 12px; font-size: 0.78rem;">' + esc(tr("btn.edit", null, "Editar")) + "</button>";
@@ -371,22 +374,51 @@
     }
   }
 
-  async function runInstanceAction(instanceId, action) {
+  async function runInstanceAction(instanceId, action, triggerBtn, instanceName) {
     if (!instanceId) return;
+    const displayName = instanceName || instanceId;
+    if (action === "stop" || action === "restart") {
+      const confirmed = await U().askConfirm({
+        title: action === "stop" ? "Detener Servidor" : "Reiniciar Servidor",
+        message: action === "stop"
+          ? '¿Deseas detener "' + displayName + '"? Se guardará el mundo (SaveWorld) antes de apagar.'
+          : '¿Deseas reiniciar "' + displayName + '" ahora? Se guardará el progreso antes del reinicio.',
+        confirmText: action === "stop" ? "Detener Servidor" : "Reiniciar Ahora",
+        danger: action === "stop",
+        warning: action === "restart"
+      });
+      if (!confirmed) return;
+    }
+
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.style.opacity = "0.55";
+      triggerBtn.style.cursor = "not-allowed";
+    }
+    const startLabel = action === "start" ? "Iniciando" : action === "stop" ? "Deteniendo" : "Reiniciando";
+    notify(startLabel + " " + displayName + "...", "info");
+
     try {
       const res = await fetch("/api/cluster/instances/" + encodeURIComponent(instanceId) + "/" + action, {
-        method: "POST"
+        method: "POST",
+        credentials: "same-origin"
       });
       const data = await res.json().catch(function () { return {}; });
       if (!res.ok || data.success === false) {
-        notify(data.error || ("No se pudo ejecutar '" + action + "' en " + instanceId), "error");
+        notify(data.error || data.detail || ("No se pudo ejecutar '" + action + "' en " + displayName), "error");
       } else {
-        const label = action === "start" ? "Iniciando" : action === "stop" ? "Deteniendo" : "Reiniciando";
-        notify(label + " mapa " + instanceId + "...", "success");
+        const doneLabel = action === "start" ? "iniciado" : action === "stop" ? "detenido" : "reiniciándose";
+        notify("Servidor " + displayName + " " + doneLabel + ".", "success");
       }
-      await loadHubCards(true);
     } catch (err) {
       notify("Error al comunicarse con el servidor para '" + action + "'.", "error");
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.style.opacity = "";
+        triggerBtn.style.cursor = "";
+      }
+      await loadHubCards(true);
     }
   }
 
@@ -525,7 +557,7 @@
       if (action === "open") {
         enterServerView(instId);
       } else if (action === "start" || action === "stop" || action === "restart") {
-        runInstanceAction(instId, action);
+        runInstanceAction(instId, action, btn, btn.getAttribute("data-instance-name"));
       } else if (action === "edit") {
         openEditModal(instId);
       } else if (action === "delete") {
