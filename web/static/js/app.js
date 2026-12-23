@@ -682,16 +682,20 @@ async function startServer() {
     showToast("Iniciando servidor de ARK...", "info");
     try {
         const res = await fetch("/api/server/start", { method: "POST" });
-        const data = await res.json();
-        if (data.success) {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
             showToast("Servidor de ARK arrancado.", "success");
         } else {
             _lockConsolePowerButtons(false, true, true);
-            showToast(data.error || "No se pudo iniciar el servidor.", "error");
+            showToast(data.error || data.detail || "No se pudo iniciar el servidor.", "error");
         }
     } catch (_) {
         _lockConsolePowerButtons(false, true, true);
         showToast("Error de red al iniciar el servidor.", "error");
+    } finally {
+        if (window.ArkMetrics && typeof window.ArkMetrics.fetchOnce === "function") {
+            window.ArkMetrics.fetchOnce();
+        }
     }
 }
 
@@ -710,13 +714,19 @@ async function stopServer() {
     showToast("Deteniendo servidor...", "info");
     try {
         const res = await fetch("/api/server/stop", { method: "POST" });
-        const data = await res.json();
-        if (data.success) {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
             showToast("Servidor detenido.", "success");
             _lockConsolePowerButtons(false, true, true);
+        } else {
+            showToast(data.error || data.detail || "No se pudo detener el servidor.", "error");
         }
     } catch (_) {
         showToast("Error de red al detener el servidor.", "error");
+    } finally {
+        if (window.ArkMetrics && typeof window.ArkMetrics.fetchOnce === "function") {
+            window.ArkMetrics.fetchOnce();
+        }
     }
 }
 
@@ -733,7 +743,21 @@ async function restartServer() {
     if (!ok) return;
     _lockConsolePowerButtons(true, true, true);
     showToast("Reiniciando servidor...", "info");
-    await fetch("/api/server/restart", { method: "POST" });
+    try {
+        const res = await fetch("/api/server/restart", { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast("Servidor reiniciándose...", "success");
+        } else {
+            showToast(data.error || data.detail || "No se pudo reiniciar el servidor.", "error");
+        }
+    } catch (_) {
+        showToast("Error de red al reiniciar el servidor.", "error");
+    } finally {
+        if (window.ArkMetrics && typeof window.ArkMetrics.fetchOnce === "function") {
+            window.ArkMetrics.fetchOnce();
+        }
+    }
 }
 
 // --- Acciones Rápidas de ARK ---
@@ -752,14 +776,20 @@ async function triggerDinoWipe() {
     const body = (currentInstanceId && currentInstanceId !== "main")
         ? JSON.stringify({ command: "DestroyWildDinos" })
         : undefined;
-    const res = await fetch(url, {
-        method: "POST",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body
-    });
-    const data = await res.json();
-    if (data.success) {
-        showToast("¡Dino Wipe completado con éxito!", "success");
+    try {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: body ? { "Content-Type": "application/json" } : undefined,
+            body: body
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast("¡Dino Wipe completado con éxito!", "success");
+        } else {
+            showToast(data.error || data.detail || "No se pudo ejecutar Dino Wipe (¿servidor apagado o sin RCON?).", "error");
+        }
+    } catch (_) {
+        showToast("Error de red al ejecutar Dino Wipe.", "error");
     }
 }
 
@@ -771,14 +801,20 @@ async function triggerSaveWorld() {
     const body = (currentInstanceId && currentInstanceId !== "main")
         ? JSON.stringify({ command: "SaveWorld" })
         : undefined;
-    const res = await fetch(url, {
-        method: "POST",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body
-    });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Mundo guardado en disco.", "success");
+    try {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: body ? { "Content-Type": "application/json" } : undefined,
+            body: body
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast("Mundo guardado en disco.", "success");
+        } else {
+            showToast(data.error || data.detail || "No se pudo guardar el mundo (¿servidor apagado o sin RCON?).", "error");
+        }
+    } catch (_) {
+        showToast("Error de red al guardar el mundo.", "error");
     }
 }
 
@@ -796,14 +832,20 @@ async function triggerBroadcast() {
     const body = (currentInstanceId && currentInstanceId !== "main")
         ? JSON.stringify({ command: `ServerChat ${msg}` })
         : JSON.stringify({ message: msg });
-    const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: body
-    });
-    const data = await res.json();
-    if (data.success) {
-        showToast("Aviso enviado a los jugadores.", "success");
+    try {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: body
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast("Aviso enviado a los jugadores.", "success");
+        } else {
+            showToast(data.error || data.detail || "No se pudo enviar el aviso (¿servidor apagado o sin RCON?).", "error");
+        }
+    } catch (_) {
+        showToast("Error de red al enviar el aviso.", "error");
     }
 }
 
@@ -1517,14 +1559,25 @@ async function submitNewInstance() {
 }
 
 async function startClusterInstance(instanceId) {
+    _lockConsolePowerButtons(true, false, true);
     showToast(`Iniciando mapa ${instanceId}...`, "info");
-    const res = await fetch(`/api/cluster/instances/${instanceId}/start`, { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast(`Servidor ${instanceId} iniciado.`, "success");
-        loadClusterInstances();
-    } else {
-        showToast(`Error al iniciar ${instanceId}.`, "error");
+    try {
+        const res = await fetch(`/api/cluster/instances/${instanceId}/start`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast(`Servidor ${instanceId} iniciado.`, "success");
+            loadClusterInstances();
+        } else {
+            _lockConsolePowerButtons(false, true, true);
+            showToast(data.error || data.detail || `Error al iniciar ${instanceId}.`, "error");
+        }
+    } catch (_) {
+        _lockConsolePowerButtons(false, true, true);
+        showToast(`Error de red al iniciar ${instanceId}.`, "error");
+    } finally {
+        if (window.ArkMetrics && typeof window.ArkMetrics.fetchOnce === "function") {
+            window.ArkMetrics.fetchOnce();
+        }
     }
 }
 
@@ -1533,16 +1586,28 @@ async function stopClusterInstance(instanceId) {
         title: "Detener Servidor del Clúster",
         message: `¿Detener ${instanceId}? Se guardará el mundo antes de apagar.`,
         confirmText: "Detener Servidor",
-        warning: true
+        danger: true
     });
     if (!confirmed) return;
 
+    _lockConsolePowerButtons(true, true, true);
     showToast(`Deteniendo ${instanceId}...`, "info");
-    const res = await fetch(`/api/cluster/instances/${instanceId}/stop`, { method: "POST" });
-    const data = await res.json();
-    if (data.success) {
-        showToast(`Servidor ${instanceId} detenido.`, "success");
-        loadClusterInstances();
+    try {
+        const res = await fetch(`/api/cluster/instances/${instanceId}/stop`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast(`Servidor ${instanceId} detenido.`, "success");
+            _lockConsolePowerButtons(false, true, true);
+            loadClusterInstances();
+        } else {
+            showToast(data.error || data.detail || `No se pudo detener ${instanceId}.`, "error");
+        }
+    } catch (_) {
+        showToast(`Error de red al detener ${instanceId}.`, "error");
+    } finally {
+        if (window.ArkMetrics && typeof window.ArkMetrics.fetchOnce === "function") {
+            window.ArkMetrics.fetchOnce();
+        }
     }
 }
 
@@ -1555,10 +1620,24 @@ async function restartClusterInstance(instanceId) {
     });
     if (!confirmed) return;
 
+    _lockConsolePowerButtons(true, true, true);
     showToast(`Reiniciando ${instanceId}...`, "info");
-    await fetch(`/api/cluster/instances/${instanceId}/restart`, { method: "POST" });
-    showToast(`Reinicio enviado a ${instanceId}.`, "success");
-    loadClusterInstances();
+    try {
+        const res = await fetch(`/api/cluster/instances/${instanceId}/restart`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            showToast(`Reinicio enviado a ${instanceId}.`, "success");
+            loadClusterInstances();
+        } else {
+            showToast(data.error || data.detail || `No se pudo reiniciar ${instanceId}.`, "error");
+        }
+    } catch (_) {
+        showToast(`Error de red al reiniciar ${instanceId}.`, "error");
+    } finally {
+        if (window.ArkMetrics && typeof window.ArkMetrics.fetchOnce === "function") {
+            window.ArkMetrics.fetchOnce();
+        }
+    }
 }
 
 async function deleteClusterInstance(instanceId, name) {
@@ -1594,8 +1673,16 @@ async function startAllCluster() {
     if (!confirmed) return;
 
     showToast("Iniciando todos los nodos del clúster...", "info");
-    await fetch("/api/cluster/start_all", { method: "POST" });
-    showToast("Comando de inicio global transmitido.", "success");
+    try {
+        const res = await fetch("/api/cluster/start_all", { method: "POST" });
+        if (res.ok) {
+            showToast("Comando de inicio global transmitido.", "success");
+        } else {
+            showToast("No se pudo iniciar todo el clúster.", "error");
+        }
+    } catch (_) {
+        showToast("Error de red al iniciar el clúster.", "error");
+    }
     setTimeout(loadClusterInstances, 2000);
 }
 
@@ -1609,8 +1696,16 @@ async function stopAllCluster() {
     if (!confirmed) return;
 
     showToast("Deteniendo todos los servidores...", "info");
-    await fetch("/api/cluster/stop_all", { method: "POST" });
-    showToast("Todos los mapas detenidos.", "info");
+    try {
+        const res = await fetch("/api/cluster/stop_all", { method: "POST" });
+        if (res.ok) {
+            showToast("Todos los mapas detenidos.", "success");
+        } else {
+            showToast("No se pudieron detener todos los servidores.", "error");
+        }
+    } catch (_) {
+        showToast("Error de red al detener el clúster.", "error");
+    }
     setTimeout(loadClusterInstances, 2000);
 }
 
